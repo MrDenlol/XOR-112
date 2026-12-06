@@ -75,7 +75,7 @@ impl Editor {
             .show(ctx, |ui| {
                 let (rect, response) =
                     ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-                self.canvas_rect = rect;
+                self.update_canvas_rect(rect);
                 if self.fit_next {
                     self.zoom = ((rect.width() - 24.0) / 1000.0)
                         .min((rect.height() - 90.0) / 580.0)

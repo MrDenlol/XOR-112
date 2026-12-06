@@ -41,6 +41,14 @@ impl Editor {
             .iter()
             .map(|w| ((w.to, w.port), w.from))
             .collect();
+        self.fanout.clear();
+        self.incoming.clear();
+        self.outgoing.clear();
+        for (i, wire) in self.circuit.wires.iter().enumerate() {
+            self.incoming.entry(wire.to).or_default().push(i);
+            self.outgoing.entry(wire.from).or_default().push(i);
+            *self.fanout.entry(wire.from).or_default() += 1;
+        }
         let eval = Arc::new(self.circuit.evaluate().unwrap_or(Evaluation {
             values: HashMap::new(),
             missing: vec![],
@@ -180,30 +188,50 @@ impl Editor {
                 .size(11.0)
                 .color(muted()),
             );
-            let wires: Vec<_> = self
-                .circuit
-                .wires
-                .iter()
-                .filter(|w| w.to == id || w.from == id)
-                .take(10)
+            let mut indices: Vec<_> = self
+                .incoming
+                .get(&id)
+                .into_iter()
+                .flatten()
+                .chain(self.outgoing.get(&id).into_iter().flatten())
                 .copied()
                 .collect();
-            for w in wires {
-                let other = if w.to == id { w.from } else { w.to };
-                let label = self
-                    .indexed_node(other)
-                    .map(|n| n.label.as_str())
-                    .unwrap_or("—");
-                if ui
-                    .small_button(format!(
-                        "{} {label}",
-                        if w.to == id { tr("Из") } else { tr("В") }
-                    ))
-                    .clicked()
-                {
-                    self.focus_gate(other);
-                }
-            }
+            indices.sort_unstable();
+            indices.dedup();
+            let wires: Vec<_> = indices
+                .into_iter()
+                .filter_map(|i| self.circuit.wires.get(i).map(|w| (i, *w)))
+                .collect();
+            ui.label(tr("Выберите соединение, чтобы проследить провод."));
+            egui::ScrollArea::vertical()
+                .id_salt(("connections", id))
+                .max_height(200.0)
+                .show_rows(ui, 30.0, wires.len(), |ui, rows| {
+                    for row in rows {
+                        let (index, w) = wires[row];
+                        let other = if w.to == id { w.from } else { w.to };
+                        let label = self.connection_node_name(other);
+                        let text = format!(
+                            "{} {label} · {} {}",
+                            if w.to == id { tr("Из") } else { tr("В") },
+                            tr("Контакт"),
+                            w.port + 1
+                        );
+                        if ui
+                            .add_sized(
+                                [ui.available_width(), 26.0],
+                                egui::Button::new(&text).truncate(),
+                            )
+                            .on_hover_text(&text)
+                            .clicked()
+                        {
+                            self.selected = None;
+                            self.selected_wire = Some(index);
+                            self.pending_pin = None;
+                            self.rewire = None;
+                        }
+                    }
+                });
             ui.separator();
         }
         egui::CollapsingHeader::new(tr("Входы и операция"))

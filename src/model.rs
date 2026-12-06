@@ -158,6 +158,8 @@ pub struct Evaluation {
 
 #[derive(Clone, Debug)]
 pub struct TruthTable {
+    pub start_row: usize,
+    pub total_rows: usize,
     pub inputs: Vec<(NodeId, String)>,
     pub outputs: Vec<(NodeId, String)>,
     pub rows: Vec<(Vec<Bit>, Vec<Bit>)>,
@@ -387,7 +389,24 @@ impl Circuit {
         }
         Ok(Evaluation { values, missing })
     }
+    pub fn reconnect(&mut self, original: Wire, replacement: Wire) -> Result<(), String> {
+        let index = self
+            .wires
+            .iter()
+            .position(|w| *w == original)
+            .ok_or(tr("Провод больше не существует."))?;
+        self.wires[index] = replacement;
+        if let Err(error) = self.validate() {
+            self.wires[index] = original;
+            return Err(error);
+        }
+        Ok(())
+    }
     pub fn truth_table(&self) -> Result<TruthTable, String> {
+        self.truth_table_page(0)
+    }
+    /// At most 256 rows are materialized; 24 input bits remain practical to browse.
+    pub fn truth_table_page(&self, page: usize) -> Result<TruthTable, String> {
         if self.alu64.is_some() {
             return Err(tr("Полная таблица для 128 входных битов слишком велика. Проверяйте АЛУ изменением входов и выбором операции.").into());
         }
@@ -404,8 +423,8 @@ impl Circuit {
             .filter(|n| n.kind == Kind::Output)
             .map(|n| (n.id, n.label.clone()))
             .collect();
-        if inputs.len() > 8 {
-            return Err(tr("Таблица истинности доступна для схем с числом входов до 8.").into());
+        if inputs.len() > 24 {
+            return Err(tr("Таблица истинности доступна для схем с числом входов до 24.").into());
         }
         if outputs.is_empty() {
             return Err(tr("Добавьте хотя бы один элемент «Выход».").into());
@@ -413,23 +432,41 @@ impl Circuit {
         if !self.evaluate()?.missing.is_empty() {
             return Err(tr("Подключите все входные контакты схемы.").into());
         }
-        let mut copy = self.clone();
+        let total_rows = 1usize << inputs.len();
+        let start_row = page.min((total_rows - 1) / 256) * 256;
+        // Compile topology once per page, not once per row.
+        let index: HashMap<_, _> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.id, i))
+            .collect();
+        let mut sources = vec![[0usize; 2]; self.nodes.len()];
+        for wire in &self.wires {
+            sources[index[&wire.to]][wire.port] = index[&wire.from];
+        }
+        let order: Vec<_> = self.order()?.into_iter().map(|id| index[&id]).collect();
+        let mut values = vec![Bit::Zero; self.nodes.len()];
         let mut rows = vec![];
-        for mask in 0..(1usize << inputs.len()) {
+        for mask in start_row..(start_row + 256).min(total_rows) {
             let bits: Vec<_> = (0..inputs.len())
                 .map(|i| Bit::from_bool(mask & (1 << (inputs.len() - 1 - i)) != 0))
                 .collect();
             for ((id, _), bit) in inputs.iter().zip(&bits) {
-                copy.nodes.iter_mut().find(|n| n.id == *id).unwrap().value = *bit;
+                values[index[id]] = *bit;
             }
-            let evaluation = copy.evaluate()?;
-            let out: Result<Vec<_>, _> = outputs
-                .iter()
-                .map(|(id, _)| evaluation.values[id].ok_or(tr("Не удалось вычислить выход.")))
-                .collect();
-            rows.push((bits, out?));
+            for &i in &order {
+                let n = &self.nodes[i];
+                if n.kind != Kind::Input {
+                    values[i] = n.kind.apply(values[sources[i][0]], values[sources[i][1]]);
+                }
+            }
+            let out = outputs.iter().map(|(id, _)| values[index[id]]).collect();
+            rows.push((bits, out));
         }
         Ok(TruthTable {
+            start_row,
+            total_rows,
             inputs,
             outputs,
             rows,
@@ -591,7 +628,7 @@ mod tests {
     #[test]
     fn table_limit_and_duplicate_ids() {
         let mut c = Circuit::half_adder();
-        for _ in 0..7 {
+        for _ in 0..23 {
             c.add(Kind::Input, 0.0, 0.0).unwrap();
         }
         assert!(c.truth_table().is_err());

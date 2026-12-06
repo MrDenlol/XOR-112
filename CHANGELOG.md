@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — 2026-12-06
+
+- Stable canvas position when toggling sidebars.
+- Reconnect existing wires with cancellation and undo/redo.
+- Paged truth tables for up to 24 inputs.
+- Labeled ALU connection stubs, complete connection lists and endpoint navigation.
+- Viewport-aware ALU rendering and hit testing; cached connection indexes.
+- Preserved editable gates, `.binary` compatibility, languages and themes.
+
 ## 0.2.0 — 2026-11-11
 
 - Redesigned ribbon and rounded panels; one canvas with bottom-only zoom controls and icon-only fit action.

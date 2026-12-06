@@ -115,6 +115,7 @@ impl Editor {
                                     self.tool = None;
                                     self.template = None;
                                     self.pending_pin = None;
+                                    self.rewire = None;
                                 }
                                 for kind in [Kind::Input, Kind::Output] {
                                     self.library_item(ui, kind);
@@ -152,6 +153,7 @@ impl Editor {
                                     {
                                         self.tool = None;
                                         self.pending_pin = None;
+                                        self.rewire = None;
                                         self.template = Some(template);
                                         self.message(
                                             tr("Нажмите на холст для вставки схемы"),
@@ -180,6 +182,7 @@ impl Editor {
             self.tool = Some(kind);
             self.template = None;
             self.pending_pin = None;
+            self.rewire = None;
             self.message(
                 if xor_112::i18n::is_english() {
                     format!("Selected element: {}", kind.name())

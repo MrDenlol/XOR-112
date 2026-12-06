@@ -280,5 +280,20 @@
   "Пример: мультиплексор на 8 входов": "Example: eight-input multiplexer",
   "Отображение: сетка, привязка, рамки и анимация проводов настраиваются только в верхней ленте. Белый свет на активном проводе обозначает сигнал 1 и движется к приёмнику. Анимация не меняет результаты расчёта.": "Display: grid, snapping, element frames and wire animation are controlled in the top ribbon. White light on an active wire indicates signal 1 and travels toward the receiver. Animation does not affect the simulation.",
   "Скрыть свойства": "Hide properties",
-  "Скрыть библиотеку элементов": "Hide component library"
+  "Скрыть библиотеку элементов": "Hide component library",
+  "Таблица истинности доступна для схем с числом входов до 24.": "Truth tables support circuits with up to 24 inputs.",
+  "Провод больше не существует.": "The wire no longer exists.",
+  "Изменить источник": "Change source",
+  "Изменить приёмник": "Change destination",
+  "Выберите новый выход-источник. Esc — отмена.": "Select a new source output. Esc to cancel.",
+  "Выберите новый вход-приёмник. Esc — отмена.": "Select a new destination input. Esc to cancel.",
+  "Страница": "Page",
+  "Скопировать страницу": "Copy page",
+  "Выберите провод, затем его конец и новый контакт": "Select a wire, then its endpoint and a new pin",
+  "Переподключение провода": "Reconnect wire",
+  "К источнику": "Go to source",
+  "К приёмнику": "Go to destination",
+  "Контакт": "Pin",
+  "Выберите соединение, чтобы проследить провод.": "Select a connection to trace its wire.",
+  "В АЛУ длинные связи показаны короткими линиями: подпись у входного контакта — источник, ×N у выхода — число получателей. Нажмите на подпись для выбора провода; нажмите на ×N для списка соединений. Выбранный провод виден целиком. Кнопки «К источнику» и «К приёмнику» перемещают к его концам.": "Long ALU connections use short labeled stubs: an input label identifies its source; ×N at an output counts its destinations. Click an input label to select a wire, or ×N to list its connections. The selected wire is shown in full. Go to source and Go to destination move to its endpoints."
 }

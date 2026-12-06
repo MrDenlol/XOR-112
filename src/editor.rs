@@ -14,6 +14,8 @@ mod ribbon;
 #[path = "shell_view.rs"]
 mod shell_view;
 use shell_view::{panel_heading, result_band};
+#[path = "compact_wires.rs"]
+mod compact_wires;
 #[path = "settings_view.rs"]
 mod settings_view;
 #[path = "wire_animation.rs"]
@@ -31,7 +33,7 @@ use std::{
 };
 use xor_112::preferences::{Language, Preferences, Theme};
 use xor_112::{
-    model::{Bit, Circuit, Evaluation, Kind, Node, NodeId, TruthTable},
+    model::{Bit, Circuit, Evaluation, Kind, Node, NodeId, TruthTable, Wire},
     storage,
 };
 
@@ -71,6 +73,7 @@ pub struct Editor {
     tool: Option<Kind>,
     template: Option<Template>,
     pending_pin: Option<Pin>,
+    rewire: Option<Wire>,
     undo: Vec<Circuit>,
     redo: Vec<Circuit>,
     zoom: f32,
@@ -98,6 +101,9 @@ pub struct Editor {
     rename: Option<Rename>,
     node_index: HashMap<NodeId, usize>,
     sources: HashMap<(NodeId, usize), NodeId>,
+    fanout: HashMap<NodeId, usize>,
+    incoming: HashMap<NodeId, Vec<usize>>,
+    outgoing: HashMap<NodeId, Vec<usize>>,
     evaluation: Option<(u64, Arc<Evaluation>)>,
     find_gate: String,
     language: Language,
@@ -177,6 +183,7 @@ impl Editor {
             tool: None,
             template: None,
             pending_pin: None,
+            rewire: None,
             undo: vec![],
             redo: vec![],
             zoom: 1.0,
@@ -204,6 +211,9 @@ impl Editor {
             rename: None,
             node_index: HashMap::new(),
             sources: HashMap::new(),
+            fanout: HashMap::new(),
+            incoming: HashMap::new(),
+            outgoing: HashMap::new(),
             evaluation: None,
             find_gate: String::new(),
             language: Language::Russian,
@@ -257,6 +267,7 @@ impl Editor {
         self.selected = None;
         self.selected_wire = None;
         self.pending_pin = None;
+        self.rewire = None;
         self.drag_node = None;
         self.drag_origin = None;
         self.rename = None;
@@ -394,6 +405,7 @@ impl Editor {
         }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             self.pending_pin = None;
+            self.rewire = None;
             self.tool = None;
             self.template = None;
             self.clear_selection();
@@ -640,6 +652,13 @@ impl Editor {
                     } else if self.selected_wire.is_some() {
                         ui.heading(tr("Соединение"));
                         ui.label(tr("Выбран провод."));
+                        self.wire_end_controls(ui);
+                        if ui.button(tr("Изменить источник")).clicked() {
+                            self.start_rewire(true);
+                        }
+                        if ui.button(tr("Изменить приёмник")).clicked() {
+                            self.start_rewire(false);
+                        }
                         if ui.button(tr("Удалить провод")).clicked() {
                             self.delete();
                         }
@@ -816,7 +835,43 @@ impl Editor {
             - bounds.min.to_vec2() * self.zoom
             + vec2(0.0, 10.0);
     }
+    fn start_rewire(&mut self, source: bool) {
+        if let Some(wire) = self
+            .selected_wire
+            .and_then(|i| self.circuit.wires.get(i))
+            .copied()
+        {
+            self.rewire = Some(wire);
+            self.pending_pin = Some(if source {
+                Pin::In(wire.to, wire.port)
+            } else {
+                Pin::Out(wire.from)
+            });
+            self.tool = None;
+            self.template = None;
+            self.message(
+                tr(if source {
+                    "Выберите новый выход-источник. Esc — отмена."
+                } else {
+                    "Выберите новый вход-приёмник. Esc — отмена."
+                }),
+                false,
+            );
+        }
+    }
     fn connect_pin(&mut self, pin: Pin) {
+        if self.pending_pin.is_none() {
+            if let Some(w) = self
+                .selected_wire
+                .and_then(|i| self.circuit.wires.get(i))
+                .copied()
+            {
+                if pin == Pin::Out(w.from) || pin == Pin::In(w.to, w.port) {
+                    self.start_rewire(pin == Pin::Out(w.from));
+                    return;
+                }
+            }
+        }
         if let Some(start) = self.pending_pin {
             let connection = match (start, pin) {
                 (Pin::Out(a), Pin::In(b, p)) | (Pin::In(b, p), Pin::Out(a)) => Some((a, b, p)),
@@ -824,7 +879,19 @@ impl Editor {
             };
             if let Some((a, b, p)) = connection {
                 let old = self.circuit.clone();
-                match self.circuit.connect(a, b, p) {
+                let result = if let Some(original) = self.rewire {
+                    self.circuit.reconnect(
+                        original,
+                        Wire {
+                            from: a,
+                            to: b,
+                            port: p,
+                        },
+                    )
+                } else {
+                    self.circuit.connect(a, b, p)
+                };
+                match result {
                     Ok(()) => {
                         if old != self.circuit {
                             self.undo.push(old);
@@ -840,11 +907,12 @@ impl Editor {
                             self.redo.clear();
                         }
                         self.pending_pin = None;
+                        self.rewire = None;
                         self.message(tr("Контакты соединены"), false);
                     }
                     Err(e) => self.message(e, true),
                 }
-            } else {
+            } else if self.rewire.is_none() {
                 self.pending_pin = Some(pin);
             }
         } else {
@@ -853,6 +921,12 @@ impl Editor {
             self.template = None;
             self.message(tr("Выбран первый контакт"), false);
         }
+    }
+    fn update_canvas_rect(&mut self, rect: Rect) {
+        if !self.fit_next && self.canvas_rect.is_positive() {
+            self.pan += self.canvas_rect.min - rect.min;
+        }
+        self.canvas_rect = rect;
     }
     fn canvas(&mut self, ctx: &egui::Context, _eval: &Evaluation) {
         egui::CentralPanel::default()
@@ -866,7 +940,7 @@ impl Editor {
             .show(ctx, |ui| {
                 let (rect, response) =
                     ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-                self.canvas_rect = rect;
+                self.update_canvas_rect(rect);
                 if self.fit_next {
                     self.fit(rect);
                     self.fit_next = false;
@@ -973,6 +1047,7 @@ impl Editor {
                                 self.selected = Some(id);
                                 self.selected_wire = None;
                                 self.pending_pin = None;
+                                self.rewire = None;
                                 self.tool = None;
                                 self.template = None;
                             } else if let Some(pin) = self.pin_at(p, rect) {
@@ -1014,7 +1089,13 @@ impl Editor {
                             } else {
                                 self.selected = None;
                                 self.pending_pin = None;
-                                self.selected_wire = self.wire_at(p, rect);
+                                self.rewire = None;
+                                if let Some(id) = self.compact_source_at(p, rect) {
+                                    self.selected = Some(id);
+                                    self.selected_wire = None;
+                                } else {
+                                    self.selected_wire = self.wire_at(p, rect);
+                                }
                             }
                         }
                     }
@@ -1035,6 +1116,7 @@ impl Editor {
                                 self.message(tr("Провод удалён"), false);
                             }
                             self.pending_pin = None;
+                            self.rewire = None;
                             self.tool = None;
                             self.template = None;
                         }
@@ -1076,56 +1158,7 @@ impl Editor {
                     }
                 }
                 let fresh = self.cached_evaluation();
-                if self.zoom >= 0.12 {
-                    for (i, w) in self.circuit.wires.iter().enumerate() {
-                        if let (Some(a), Some(b)) = (
-                            self.pin_pos(Pin::Out(w.from), rect),
-                            self.pin_pos(Pin::In(w.to, w.port), rect),
-                        ) {
-                            if self.circuit.nodes.len() > 10000
-                                && self.selected_wire != Some(i)
-                                && self.selected != Some(w.from)
-                                && self.selected != Some(w.to)
-                                && !rect.contains(a)
-                                && !rect.contains(b)
-                            {
-                                continue;
-                            }
-                            if !wire_bounds(a, b).intersects(rect) {
-                                continue;
-                            }
-                            let value = fresh.values.get(&w.from).copied().flatten();
-                            let selected = self.selected_wire == Some(i);
-                            if selected {
-                                draw_wire(
-                                    &painter,
-                                    a,
-                                    b,
-                                    Stroke::new(
-                                        7.0 * self.zoom,
-                                        tint(Color32::from_rgb(202, 229, 211)),
-                                    ),
-                                );
-                            }
-                            wire_animation::draw_signal_wire(
-                                &painter,
-                                a,
-                                b,
-                                Stroke::new(
-                                    2.6 * self.zoom,
-                                    if selected {
-                                        accent()
-                                    } else {
-                                        signal_color(value)
-                                    },
-                                ),
-                                self.animate_wires && value == Some(Bit::One),
-                                ctx.input(|i| i.time),
-                                w.from.wrapping_mul(17).wrapping_add(w.to) as f64,
-                            );
-                        }
-                    }
-                }
+                self.paint_connections(&painter, rect, &fresh);
                 if let Some(pin) = self.pending_pin {
                     if let (Some(a), Some(p)) = (self.pin_pos(pin, rect), pointer) {
                         let (a, b) = if matches!(pin, Pin::Out(_)) {
@@ -1134,6 +1167,26 @@ impl Editor {
                             (p, a)
                         };
                         draw_wire(&painter, a, b, Stroke::new(2.0 * self.zoom, accent()));
+                    }
+                }
+                if self.circuit.netlist.is_some() && !blocked {
+                    if let Some(p) = pointer {
+                        if let Some(i) = self.wire_at(p, rect) {
+                            let w = self.circuit.wires[i];
+                            response.clone().on_hover_text(format!(
+                                "{} → {} · {} {}",
+                                self.connection_node_name(w.from),
+                                self.connection_node_name(w.to),
+                                tr("Контакт"),
+                                w.port + 1
+                            ));
+                        } else if let Some(id) = self.compact_source_at(p, rect) {
+                            response.clone().on_hover_text(format!(
+                                "{} · {}",
+                                self.connection_node_name(id),
+                                tr("Выберите соединение, чтобы проследить провод.")
+                            ));
+                        }
                     }
                 }
                 let hover_pin = pointer.and_then(|p| self.pin_at(p, rect));
@@ -1267,33 +1320,18 @@ impl Editor {
         if self.zoom < 0.12 {
             return None;
         }
-        self.circuit
-            .wires
-            .iter()
-            .enumerate()
+        // The explicitly selected full route has priority over compact stubs.
+        if let Some(i) = self.selected_wire {
+            if self.connection_hit(i, p, rect) {
+                return Some(i);
+            }
+        }
+        self.connection_candidates(Rect::from_min_max(p, p), rect)
+            .into_iter()
             .rev()
-            .find_map(|(i, w)| {
-                let a = self.pin_pos(Pin::Out(w.from), rect)?;
-                let b = self.pin_pos(Pin::In(w.to, w.port), rect)?;
-                if !wire_bounds(a, b).expand(7.0).contains(p) {
-                    return None;
-                }
-                if self.circuit.nodes.len() > 10000
-                    && self.selected_wire != Some(i)
-                    && self.selected != Some(w.from)
-                    && self.selected != Some(w.to)
-                    && !rect.contains(a)
-                    && !rect.contains(b)
-                {
-                    return None;
-                }
-                let points = wire_points(a, b);
-                points
-                    .windows(2)
-                    .any(|s| segment_distance(p, s[0], s[1]) < 7.0)
-                    .then_some(i)
-            })
+            .find(|&i| self.connection_hit(i, p, rect))
     }
+
     fn paint_node(
         &self,
         painter: &egui::Painter,
@@ -1625,36 +1663,60 @@ impl Editor {
                         ui.colored_label(error(), e);
                     }
                     Ok(table) => {
-                        egui::ScrollArea::both().max_height(450.0).show(ui, |ui| {
-                            egui::Grid::new("truth_grid")
-                                .striped(true)
-                                .min_col_width(65.0)
-                                .spacing(vec2(20.0, 10.0))
-                                .show(ui, |ui| {
-                                    for (_, name) in table.inputs.iter().chain(&table.outputs) {
-                                        ui.label(
-                                            RichText::new(if name.is_empty() {
-                                                tr("Бит")
-                                            } else {
-                                                name
-                                            })
-                                            .strong(),
-                                        );
-                                    }
-                                    ui.end_row();
-                                    for (input, output) in &table.rows {
-                                        for bit in input.iter().chain(output) {
+                        let pages = table.total_rows.div_ceil(256);
+                        let mut page = table.start_row / 256 + 1;
+                        ui.horizontal(|ui| {
+                            if ui.add_enabled(page > 1, egui::Button::new("◀")).clicked() {
+                                page -= 1;
+                            }
+                            ui.label(tr("Страница"));
+                            ui.add(egui::DragValue::new(&mut page).range(1..=pages));
+                            ui.label(format!("/ {pages}"));
+                            if ui
+                                .add_enabled(page < pages, egui::Button::new("▶"))
+                                .clicked()
+                            {
+                                page += 1;
+                            }
+                        });
+                        if page != table.start_row / 256 + 1 {
+                            self.truth = Some(self.circuit.truth_table_page(page - 1));
+                        }
+                        egui::ScrollArea::both()
+                            .id_salt(("truth_rows", table.start_row))
+                            .max_width(ui.available_width())
+                            .auto_shrink([false, false])
+                            .max_height(450.0)
+                            .show(ui, |ui| {
+                                egui::Grid::new("truth_grid")
+                                    .striped(true)
+                                    .min_col_width(65.0)
+                                    .spacing(vec2(20.0, 10.0))
+                                    .show(ui, |ui| {
+                                        for (_, name) in table.inputs.iter().chain(&table.outputs) {
                                             ui.label(
-                                                RichText::new(bit.text())
-                                                    .monospace()
-                                                    .color(signal_color(Some(*bit))),
+                                                RichText::new(if name.is_empty() {
+                                                    tr("Бит")
+                                                } else {
+                                                    name
+                                                })
+                                                .strong(),
                                             );
                                         }
                                         ui.end_row();
-                                    }
-                                });
-                        });
-                        if ui.button(tr("Скопировать таблицу")).clicked() {
+                                        for (input, output) in &table.rows {
+                                            for bit in input.iter().chain(output) {
+                                                ui.label(
+                                                    RichText::new(bit.text())
+                                                        .monospace()
+                                                        .color(signal_color(Some(*bit))),
+                                                );
+                                            }
+                                            ui.end_row();
+                                        }
+                                    });
+                            });
+                        if ui.button(tr("Скопировать страницу")).clicked() {
                             let mut t = table
                                 .inputs
                                 .iter()
@@ -2213,6 +2275,63 @@ mod ui_tests {
             .any(|rgba| rgba == [33, 115, 70, 255]));
     }
     #[test]
+    fn panel_visibility_keeps_nodes_at_the_same_screen_position() {
+        for zoom in [0.5, 1., 2.] {
+            let (mut app, ctx, mut time) = fixture();
+            app.zoom = zoom;
+            app.fit_next = false;
+            let initial = app.screen(pos2(340., 100.), app.canvas_rect);
+            for (library, properties) in
+                [(true, false), (true, true), (false, true), (false, false)]
+            {
+                app.hide_library = library;
+                app.hide_properties = properties;
+                frame(&mut app, &ctx, &mut time, vec![]);
+                assert!(
+                    app.screen(pos2(340., 100.), app.canvas_rect)
+                        .distance(initial)
+                        < 0.01
+                );
+                assert_eq!(app.zoom, zoom);
+            }
+        }
+    }
+    #[test]
+    fn rewire_by_clicking_endpoints_supports_undo_and_cancel() {
+        let (mut app, ctx, mut time) = fixture();
+        let before = app.circuit.clone();
+        app.selected = None;
+        app.selected_wire = Some(0);
+        let source = app.pin_pos(Pin::Out(1), app.canvas_rect).unwrap();
+        click(&mut app, &ctx, &mut time, source);
+        assert!(app.rewire.is_some());
+        assert_eq!(app.circuit, before);
+        let new_source = app.pin_pos(Pin::Out(2), app.canvas_rect).unwrap();
+        click(&mut app, &ctx, &mut time, new_source);
+        assert_eq!(app.circuit.wires[0].from, 2);
+        assert!(app.rewire.is_none());
+        app.undo();
+        assert_eq!(app.circuit, before);
+        app.redo();
+        let changed = app.circuit.clone();
+        app.selected_wire = Some(0);
+        app.start_rewire(false);
+        frame(
+            &mut app,
+            &ctx,
+            &mut time,
+            vec![Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert!(app.rewire.is_none() && app.pending_pin.is_none());
+        assert_eq!(app.circuit, changed);
+    }
+    #[test]
     fn hiding_panels_expands_canvas_and_survives_restart() {
         for language in [Language::Russian, Language::English] {
             let (mut app, ctx, mut time) = fixture();
@@ -2277,6 +2396,157 @@ mod ui_tests {
         }
     }
     #[test]
+    fn alu_connections_are_compact_pickable_and_still_editable() {
+        for width in [32, 64] {
+            let (mut app, ctx, mut time) = fixture();
+            app.circuit = xor_112::netlist::build(width);
+            let original = app.circuit.clone();
+            app.cached_evaluation();
+            let id = app.circuit.netlist.as_ref().unwrap().a[5];
+            app.focus_gate(id);
+            frame(&mut app, &ctx, &mut time, vec![]);
+            let branches: Vec<_> = app
+                .circuit
+                .wires
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| w.from == id)
+                .map(|(i, w)| (i, *w))
+                .collect();
+            assert!(branches.len() > 10);
+            assert!(branches.iter().all(|(_, w)| app.compact_connection(w)));
+            assert_eq!(app.fanout[&id], branches.len());
+            let out = app.pin_pos(Pin::Out(id), app.canvas_rect).unwrap();
+            assert_eq!(
+                app.compact_source_at(out + vec2(20.0, 0.0) * app.zoom, app.canvas_rect),
+                Some(id)
+            );
+            assert_eq!(app.circuit, original, "view must not change saved wiring");
+            let (index, w) = branches[branches.len() - 1];
+            app.focus_gate(w.to);
+            let input = app.pin_pos(Pin::In(w.to, w.port), app.canvas_rect).unwrap();
+            assert!(app.connection_hit(index, input - vec2(20.0, 0.0) * app.zoom, app.canvas_rect));
+            let a = app.pin_pos(Pin::Out(w.from), app.canvas_rect).unwrap();
+            let midpoint = wire_points(a, input)[12];
+            assert!(
+                !app.connection_hit(index, midpoint, app.canvas_rect),
+                "hidden full wire must not intercept clicks"
+            );
+            app.selected = None;
+            app.selected_wire = Some(index);
+            assert!(app.connection_hit(index, midpoint, app.canvas_rect));
+            app.start_rewire(true);
+            let replacement = app.circuit.netlist.as_ref().unwrap().b[5];
+            app.connect_pin(Pin::Out(replacement));
+            assert_eq!(app.circuit.wires[index].from, replacement);
+            app.undo();
+            assert_eq!(app.circuit, original);
+        }
+    }
+
+    #[test]
+    fn alu_culling_preserves_visible_connections_after_edits() {
+        let (mut app, ctx, mut time) = fixture();
+        app.circuit = xor_112::netlist::build(32);
+        frame(&mut app, &ctx, &mut time, vec![]);
+        for moved in [false, true] {
+            if moved {
+                // User edits may move gates far away from their generated section.
+                app.circuit.nodes[100].x = -1800.0;
+                app.circuit.nodes[100].y = -1400.0;
+                app.circuit.nodes[101].x = -1620.0;
+                app.circuit.nodes[101].y = -1400.0;
+            }
+            for section in [0, 1, 2, 3, 4] {
+                let id = if moved {
+                    101
+                } else {
+                    app.circuit.netlist.as_ref().unwrap().sections[section].anchor
+                };
+                app.focus_gate(id);
+                for zoom in [0.12, 0.8, 2.5] {
+                    app.zoom = zoom;
+                    let rect = app.canvas_rect;
+                    let candidates = app.connection_candidates(rect, rect);
+                    assert!(
+                        candidates.len() < app.circuit.wires.len() / 2,
+                        "must cull distant wires"
+                    );
+                    let set: std::collections::HashSet<_> = candidates.iter().copied().collect();
+                    let sources: std::collections::HashSet<_> = candidates
+                        .iter()
+                        .map(|&i| app.circuit.wires[i].from)
+                        .collect();
+                    for (i, w) in app.circuit.wires.iter().enumerate() {
+                        let a = app.pin_pos(Pin::Out(w.from), rect).unwrap();
+                        let b = app.pin_pos(Pin::In(w.to, w.port), rect).unwrap();
+                        if app.compact_connection(w) {
+                            if rect.expand(60.0 * zoom).contains(b) {
+                                assert!(set.contains(&i), "visible input {i}");
+                            }
+                            if rect.expand(60.0 * zoom).contains(a) {
+                                assert!(sources.contains(&w.from), "visible output");
+                            }
+                        } else if wire_bounds(a, b).intersects(rect) {
+                            assert!(set.contains(&i), "visible curve {i}");
+                        }
+                    }
+                }
+            }
+        }
+        // Rebuild adjacency after editing the actual wiring, not after panning.
+        let old = app.circuit.wires[0];
+        let new_source = app.circuit.netlist.as_ref().unwrap().b[0];
+        app.circuit
+            .reconnect(
+                old,
+                Wire {
+                    from: new_source,
+                    ..old
+                },
+            )
+            .unwrap();
+        app.cached_evaluation();
+        assert!(app.outgoing[&new_source].contains(&0));
+        assert!(!app.outgoing.get(&old.from).is_some_and(|v| v.contains(&0)));
+        app.circuit.wires.remove(0);
+        app.cached_evaluation();
+        for (i, w) in app.circuit.wires.iter().enumerate() {
+            assert!(app.incoming[&w.to].contains(&i));
+            assert!(app.outgoing[&w.from].contains(&i));
+        }
+    }
+
+    #[test]
+    fn benchmark_alu_frames_when_requested() {
+        if std::env::var_os("XOR_BENCH").is_none() {
+            return;
+        }
+        for width in [32, 64] {
+            let (mut app, ctx, mut time) = fixture();
+            app.circuit = xor_112::netlist::build(width);
+            app.saved = app.circuit.clone();
+            frame(&mut app, &ctx, &mut time, vec![]);
+            for section in [0, 1] {
+                let id = app.circuit.netlist.as_ref().unwrap().sections[section].anchor;
+                app.focus_gate(id);
+                let p = app.canvas_rect.left_top() + vec2(15.0, 15.0);
+                for _ in 0..3 {
+                    frame(&mut app, &ctx, &mut time, vec![Event::PointerMoved(p)]);
+                }
+                let begin = std::time::Instant::now();
+                for _ in 0..30 {
+                    frame(&mut app, &ctx, &mut time, vec![Event::PointerMoved(p)]);
+                }
+                println!(
+                    "BENCH bits={width} section={section} ms/frame={:.3}",
+                    begin.elapsed().as_secs_f64() * 1000.0 / 30.0
+                );
+            }
+        }
+    }
+
+    #[test]
     fn render_ui_previews_when_requested() {
         let Some(dir) = std::env::var_os("BINARY_LOGIC_RENDER_DIR") else {
             return;
@@ -2300,6 +2570,11 @@ mod ui_tests {
             ("hidden-properties", true),
             ("hidden-library", true),
             ("hidden-both", true),
+            ("truth-large", true),
+            ("reconnect", true),
+            ("alu-inputs", true),
+            ("alu-trace", true),
+            ("alu-inputs64-blue", true),
         ] {
             if let Ok(filter) = std::env::var("BINARY_LOGIC_RENDER_FILTER") {
                 if !filter.split(',').any(|item| item == name) {
@@ -2314,6 +2589,15 @@ mod ui_tests {
 
             app.show_frames = frames;
             app.help_open = name == "help";
+            if name == "truth-large" {
+                app.circuit = Circuit::mux8();
+                app.truth = Some(app.circuit.truth_table_page(7));
+            }
+            if name == "reconnect" {
+                app.selected = None;
+                app.selected_wire = Some(0);
+                app.start_rewire(true);
+            }
             app.hide_properties = matches!(name, "hidden-properties" | "hidden-both");
             app.hide_library = matches!(name, "hidden-library" | "hidden-both");
             if name.contains("blue") {
@@ -2334,7 +2618,7 @@ mod ui_tests {
             if name == "alu64" || name == "alu-detail" {
                 app.perform(Action::Alu64);
             }
-            if name == "alu32-detail" {
+            if matches!(name, "alu32-detail" | "alu-inputs" | "alu-trace") {
                 app.perform(Action::Alu32);
             }
             if name == "majority" {
@@ -2342,6 +2626,9 @@ mod ui_tests {
             }
             if name == "mux8" {
                 app.perform(Action::Mux8);
+            }
+            if name == "alu-inputs64-blue" {
+                app.perform(Action::Alu64);
             }
             let show_templates = matches!(name, "majority" | "mux8" | "templates-blue-en");
             let mut library_header = None;
@@ -2357,6 +2644,14 @@ mod ui_tests {
                 if (name == "alu-detail" || name == "alu32-detail") && pass == 1 {
                     let id = app.circuit.netlist.as_ref().unwrap().sections[1].anchor + 17;
                     app.focus_gate(id);
+                }
+                if matches!(name, "alu-inputs" | "alu-trace" | "alu-inputs64-blue") && pass == 1 {
+                    let id = app.circuit.netlist.as_ref().unwrap().a[5];
+                    app.focus_gate(id);
+                    if name == "alu-trace" {
+                        app.selected = None;
+                        app.selected_wire = app.circuit.wires.iter().position(|w| w.from == id);
+                    }
                 }
                 let out = if name == "home-narrow" {
                     time += 1.0 / 60.0;
