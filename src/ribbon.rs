@@ -38,7 +38,7 @@ impl Editor {
                         }
                     }
                     if icons::tab(ui, Icon::Help, tr("Справка"), false, 132.)
-                        .on_hover_text(tr("Сочетания клавиш · F1"))
+                        .on_hover_text(tr("Сочетания клавиш — F1"))
                         .clicked()
                     {
                         self.help_open = true;
@@ -53,8 +53,28 @@ impl Editor {
                     .inner_margin(egui::Margin::symmetric(12, 8))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
+                        // Reserve a fixed gutter inside the content: showing the floating
+                        // scrollbar must not animate the height of the canvas below it.
+                        ui.spacing_mut().scroll.floating = true;
+                        ui.spacing_mut().scroll.floating_allocated_width = 0.0;
+                        ui.spacing_mut().scroll.floating_width = 7.0;
+                        ui.spacing_mut().scroll.dormant_handle_opacity = 1.0;
+                        ui.spacing_mut().scroll.active_handle_opacity = 1.0;
+                        ui.spacing_mut().scroll.foreground_color = false;
+                        ui.spacing_mut().scroll.bar_width = 7.0;
+                        ui.spacing_mut().scroll.handle_min_length = 64.0;
+                        ui.visuals_mut().widgets.inactive.bg_fill = accent().gamma_multiply(0.24);
+                        ui.visuals_mut().widgets.hovered.bg_fill = accent().gamma_multiply(0.40);
+                        ui.visuals_mut().widgets.active.bg_fill = accent().gamma_multiply(0.60);
                         egui::ScrollArea::horizontal()
                             .id_salt("ribbon_scroll")
+                            .scroll_bar_visibility(
+                                if ctx.input(|i| i.viewport().fullscreen == Some(true)) {
+                                    egui::scroll_area::ScrollBarVisibility::AlwaysHidden
+                                } else {
+                                    egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded
+                                },
+                            )
                             .show(ui, |ui| {
                                 ui.spacing_mut().item_spacing = vec2(3., 3.);
                                 ui.style_mut()
@@ -67,14 +87,14 @@ impl Editor {
                                             self.file_buttons(ui);
                                         });
                                         divider(ui);
-                                        group(ui, 246., tr("Редактирование"), |ui| {
+                                        group(ui, 392., tr("Редактирование"), |ui| {
                                             ui.add_space(2.);
                                             ui.horizontal(|ui| {
                                                 if icons::command(
                                                     ui,
                                                     Icon::Undo,
                                                     tr("Отменить"),
-                                                    tr("Отменить · Ctrl+Z"),
+                                                    tr("Отменить — Ctrl+Z"),
                                                     !self.undo.is_empty(),
                                                     58.,
                                                 )
@@ -86,7 +106,7 @@ impl Editor {
                                                     ui,
                                                     Icon::Redo,
                                                     tr("Вернуть"),
-                                                    tr("Повторить · Ctrl+Y"),
+                                                    tr("Повторить — Ctrl+Y"),
                                                     !self.redo.is_empty(),
                                                     58.,
                                                 )
@@ -98,9 +118,33 @@ impl Editor {
                                                     ui,
                                                     Icon::Copy,
                                                     tr("Копировать"),
-                                                    tr("Дублировать · Ctrl+D"),
+                                                    tr("Копировать — Ctrl+C"),
                                                     self.selected.is_some(),
                                                     58.,
+                                                )
+                                                .clicked()
+                                                {
+                                                    self.copy_selection(ctx);
+                                                }
+                                                if icons::command(
+                                                    ui,
+                                                    Icon::Paste,
+                                                    tr("Вставить"),
+                                                    tr("Вставить — Ctrl+V"),
+                                                    true,
+                                                    58.,
+                                                )
+                                                .clicked()
+                                                {
+                                                    self.paste_selection();
+                                                }
+                                                if icons::command(
+                                                    ui,
+                                                    Icon::Duplicate,
+                                                    tr("Дублировать"),
+                                                    tr("Дублировать — Ctrl+D"),
+                                                    self.selected.is_some(),
+                                                    78.,
                                                 )
                                                 .clicked()
                                                 {
@@ -110,7 +154,7 @@ impl Editor {
                                                     ui,
                                                     Icon::Delete,
                                                     tr("Удалить"),
-                                                    tr("Удалить · Delete"),
+                                                    tr("Удалить — Delete"),
                                                     self.selected.is_some()
                                                         || self.selected_wire.is_some(),
                                                     58.,
@@ -136,24 +180,30 @@ impl Editor {
                                                 )
                                                 .clicked()
                                                 {
-                                                    self.truth = Some(self.circuit.truth_table());
+                                                    self.open_truth();
                                                 }
                                             });
                                         });
                                         divider(ui);
-                                        group(ui, 366., tr("Отображение"), |ui| {
+                                        group(ui, 650., tr("Отображение"), |ui| {
                                             ui.horizontal_top(|ui| {
                                                 ui.vertical(|ui| {
                                                     ui.set_width(136.);
-                                                    ui.checkbox(&mut self.grid, tr("Сетка"));
+                                                    ribbon_checkbox(
+                                                        ui,
+                                                        &mut self.grid,
+                                                        tr("Сетка"),
+                                                    );
                                                     ui.add_enabled_ui(
                                                         self.circuit.alu64.is_none(),
                                                         |ui| {
-                                                            ui.checkbox(
+                                                            ribbon_checkbox(
+                                                                ui,
                                                                 &mut self.snap,
                                                                 tr("Привязка к сетке"),
                                                             );
-                                                            ui.checkbox(
+                                                            ribbon_checkbox(
+                                                                ui,
                                                                 &mut self.show_frames,
                                                                 tr("Рамки элементов"),
                                                             );
@@ -161,15 +211,27 @@ impl Editor {
                                                     );
                                                 });
                                                 ui.vertical(|ui| {
-                                                    ui.checkbox(
+                                                    ui.set_width(196.0);
+                                                    ribbon_checkbox(
+                                                        ui,
+                                                        &mut self.orthogonal,
+                                                        tr("Прямоугольные провода"),
+                                                    );
+                                                    ribbon_checkbox(
+                                                        ui,
                                                         &mut self.animate_wires,
                                                         tr("Анимация проводов"),
                                                     );
-                                                    ui.checkbox(
+                                                });
+                                                ui.vertical(|ui| {
+                                                    ui.set_width(245.0);
+                                                    ribbon_checkbox(
+                                                        ui,
                                                         &mut self.hide_properties,
                                                         tr("Скрыть свойства"),
                                                     );
-                                                    ui.checkbox(
+                                                    ribbon_checkbox(
+                                                        ui,
                                                         &mut self.hide_library,
                                                         tr("Скрыть библиотеку элементов"),
                                                     );
@@ -201,7 +263,7 @@ impl Editor {
                                             });
                                         });
                                         divider(ui);
-                                        group(ui, 355., tr("Тема"), |ui| {
+                                        group(ui, 440., tr("Тема"), |ui| {
                                             ui.add_space(12.);
                                             ui.horizontal(|ui| {
                                                 for (theme, name) in [
@@ -222,15 +284,34 @@ impl Editor {
                                                         ctx.request_repaint();
                                                     }
                                                 }
+                                                ui.add_space(10.);
+                                                if ribbon_checkbox(
+                                                    ui,
+                                                    &mut self.dark,
+                                                    tr("Тёмное оформление"),
+                                                )
+                                                .changed()
+                                                {
+                                                    appearance::set_dark(self.dark);
+                                                    appearance::apply(ctx, self.theme);
+                                                    ctx.request_repaint();
+                                                }
                                             });
                                         });
                                         divider(ui);
-                                        group(ui, 280., tr("Параметры"), |ui| {
-                                            ui.add_space(12.);
-                                            ui.label(tr("Настройки сохраняются автоматически"));
+                                        ui.vertical(|ui| {
+                                            ui.add_space(18.);
+                                            ui.label(
+                                                RichText::new(tr(
+                                                    "Настройки сохраняются автоматически",
+                                                ))
+                                                .size(12.)
+                                                .color(muted()),
+                                            );
                                         });
                                     }
                                 });
+                                ui.add_space(10.0);
                             });
                     });
             });
@@ -241,7 +322,7 @@ impl Editor {
                 ui,
                 Icon::New,
                 tr("Создать"),
-                tr("Новая схема · Ctrl+N"),
+                tr("Новая схема — Ctrl+N"),
                 true,
                 58.,
             )
@@ -253,7 +334,7 @@ impl Editor {
                 ui,
                 Icon::Open,
                 tr("Открыть"),
-                tr("Загрузить схему · Ctrl+O"),
+                tr("Загрузить схему — Ctrl+O"),
                 true,
                 58.,
             )
@@ -265,7 +346,7 @@ impl Editor {
                 ui,
                 Icon::Save,
                 tr("Сохранить"),
-                tr("Сохранить · Ctrl+S"),
+                tr("Сохранить — Ctrl+S"),
                 true,
                 64.,
             )
@@ -289,6 +370,15 @@ impl Editor {
                         ui.memory_mut(|m| m.close_popup());
                         self.save(true);
                     }
+                    for (label, whole) in [
+                        ("Сохранить PNG: вся схема…", true),
+                        ("Сохранить PNG: видимая область…", false),
+                    ] {
+                        if ui.button(tr(label)).clicked() {
+                            ui.memory_mut(|m| m.close_popup());
+                            self.export_png(whole);
+                        }
+                    }
                     ui.separator();
                     for (label, action) in [
                         (tr("Пример: полусумматор"), Action::Half),
@@ -298,8 +388,8 @@ impl Editor {
                             Action::Majority,
                         ),
                         (tr("Пример: мультиплексор на 8 входов"), Action::Mux8),
-                        (tr("Пример: АЛУ · 32 бита"), Action::Alu32),
-                        (tr("Пример: АЛУ · 64 бита"), Action::Alu64),
+                        (tr("Пример: АЛУ — 32 бита"), Action::Alu32),
+                        (tr("Пример: АЛУ — 64 бита"), Action::Alu64),
                     ] {
                         if ui.button(label).clicked() {
                             ui.memory_mut(|m| m.close_popup());
@@ -331,4 +421,68 @@ fn divider(ui: &mut egui::Ui) {
         [r.center_top(), r.center_bottom()],
         Stroke::new(1.0_f32, border()),
     );
+}
+
+/// Keep each indicator opaque. Rounded translucent rectangles can leave a
+/// visible seam across an empty checkbox at fractional display scales.
+fn ribbon_checkbox(ui: &mut egui::Ui, value: &mut bool, label: &str) -> egui::Response {
+    let spacing = ui.spacing();
+    let icon = spacing.icon_width;
+    let gap = spacing.icon_spacing;
+    let text = egui::RichText::new(label).color(ink());
+    let text = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    let size = vec2(
+        icon + gap + text.size().x,
+        text.size().y.max(icon).max(ui.spacing().interact_size.y),
+    );
+    let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
+    if response.clicked() {
+        *value = !*value;
+        response.mark_changed();
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *value, label)
+    });
+    if ui.is_rect_visible(rect) {
+        let center = rect.left_center() + vec2(icon * 0.5, 0.);
+        let radius = icon * 0.5;
+        let active =
+            response.hovered() || response.has_focus() || response.is_pointer_button_down_on();
+        let outer = if active {
+            accent()
+        } else {
+            panel().lerp_to_gamma(accent(), 0.39)
+        };
+        let face = panel().lerp_to_gamma(
+            accent(),
+            if active {
+                0.24
+            } else if *value {
+                0.18
+            } else {
+                0.08
+            },
+        );
+        let painter = ui.painter();
+        painter.circle_filled(center, radius, outer);
+        painter.circle_filled(center, radius - 1., face);
+        if *value {
+            painter.add(egui::Shape::line(
+                vec![
+                    center + vec2(-0.54, -0.02) * radius,
+                    center + vec2(-0.11, 0.42) * radius,
+                    center + vec2(0.56, -0.48) * radius,
+                ],
+                Stroke::new(1.5_f32, accent()),
+            ));
+        }
+        let text_pos = rect.left_center() + vec2(icon + gap, -text.size().y * 0.5);
+        painter.galley(text_pos, text, ink());
+    }
+    response
 }

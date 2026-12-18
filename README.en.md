@@ -9,99 +9,76 @@
   <a href="https://hub.xerj.org/contributors/MrDenlol"><img src="https://hub.xerj.org/contributors/MrDenlol/badge.svg" alt="XERJ Corpus Hub contributor" height="20"></a>
 </p>
 
-<p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="https://github.com/MrDenlol/XOR-112/releases">Download</a> · <a href="https://github.com/MrDenlol/XOR-112/actions">Build status</a></p>
+<p align="center"><a href="README.md">Русский</a> &nbsp; / &nbsp; <strong>English</strong> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/releases/download/v2.4.0/XOR-112-v2.4.0-windows-x64.zip"><strong>Download 2.4.0 for Windows x64</strong></a> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.en.md">User guide</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Feedback</a></p>
 
-**XOR-112** is a native Rust desktop editor for binary combinational logic. Build circuits from gates, toggle their inputs and see outputs update immediately. Its **32-bit and 64-bit ALUs are fully expanded, editable gate circuits**: every gate and wire can be changed.
+**XOR-112** is a desktop editor for combinational logic circuits, built in Rust. Connect gates, toggle inputs between `0` and `1`, and trace signals all the way to the outputs. The built-in 32-bit and 64-bit ALUs expose every gate and wire for editing.
 
-![XOR-112 in English with the blue theme](docs/images/home-blue-en.png)
+![A half adder in XOR-112 2.4.0 with the blue accent in dark mode](docs/images/home-blue-en.png)
 
-## New in 0.2.0
+## First run
 
-- Redesigned ribbon, rounded panels and a single canvas, with zoom controls only in the bottom bar.
-- **Display → Hide properties / Hide component library**: expand the canvas to either side or both. Visibility settings persist across restarts.
-- Editable **three-input majority** and **8:1 multiplexer** examples.
-- A third library category, **Circuit templates**, inserts independent editable copies of any example except ALUs. Select a template, then click the canvas; grid snapping, one-step undo/redo and Escape cancellation are supported.
-- Blue signals, wires and application icon in the blue theme; refined icons and a corrected workspace background.
+1. Download the [Windows x64 archive](https://github.com/MrDenlol/XOR-112/releases/download/v2.4.0/XOR-112-v2.4.0-windows-x64.zip), extract it and run **xor-112.exe**. No Rust installation is required.
+2. Switch both inputs of the starter half adder to `1`. The Sum output becomes `0` and Carry becomes `1`.
+3. Click **Table** to compare all four input combinations. Press **Ctrl+S** to save an editable `.binary` file.
 
-The **`.binary`** format and existing circuits remain compatible. See the [changelog](CHANGELOG.md).
+The [2.4.0 release](https://github.com/MrDenlol/XOR-112/releases/tag/v2.4.0) includes a Windows archive with six examples and a [SHA-256 checksum](https://github.com/MrDenlol/XOR-112/releases/download/v2.4.0/SHA256SUMS.txt).
 
-![Canvas without sidebars](docs/images/hidden-both.png)
+## What's new in 2.4.0
 
-## Features
+| Task | How to do it |
+|---|---|
+| Move or reuse part of a circuit | Drag a selection box. Move the group or use **Ctrl+C**, **Ctrl+V** and **Ctrl+D**. Internal wires stay connected. |
+| Build a personal library | Choose **Custom circuits → Import custom circuit…**. Rename or remove entries and drag them to change their order. |
+| Route a wire around a gate | Enable **Orthogonal wires** or drag a segment manually. **Ctrl-click** to split a segment. |
+| Test independent circuits on one canvas | Switch between connected components in the truth table window. Each circuit with an output supports up to **48 inputs** and **256 rows per page**. |
+| Save an illustration | Use the arrow beside Save to export the entire circuit or the visible area as PNG. The longest side is limited to 4096 pixels. |
+| Customize the workspace | Resize the library or hide either side panel. In **Settings → Theme**, combine dark mode with green, blue or gray. |
 
-- AND, OR, NOT, NAND, NOR, XOR, XNOR and BUF gates, plus input switches and output indicators.
-- Drag, rename, connect, duplicate and delete elements; undo and redo.
-- Line grid, snapping, zoom, optional element frames and animated active wires.
-- Connection validation and truth tables for circuits with up to eight inputs.
-- Half-adder, full-adder, three-input majority, 8:1 multiplexer and editable 32-bit / 64-bit ALU examples.
-- Save/load using the open `.binary` JSON format.
-- Russian and English interface; green, blue and gray themes; persistent display settings.
+[Full changelog](CHANGELOG.md) &nbsp; | &nbsp; [Light mode preview](docs/images/home.png)
 
-All signal values and operands are binary. The app runs locally without a server.
+## From a single gate to an ALU
 
-## Windows download
+Place inputs, outputs and eight gate types — **AND, OR, NOT, NAND, NOR, XOR, XNOR, BUF**. Drag on the background to select components. Pan with the middle or right mouse button. Press **F** to fit the circuit or **F1** for shortcuts.
 
-Download [XOR-112 0.2.0 for Windows x64](https://github.com/MrDenlol/XOR-112/releases/download/v0.2.0/XOR-112-v0.2.0-windows-x64.zip), extract it and run **`xor-112.exe`**. Rust is not needed to run a packaged build. An OpenGL 3.3 graphics driver is required.
+**Circuit templates** includes a half adder, full adder, three-input majority circuit and 8:1 multiplexer. Select one and click the canvas to insert an editable copy. To open either ALU, use the arrow beside Save.
 
-Toggle A and B in the initial half-adder. Open **Home → ⌄** for other examples, and **Settings** to change language/theme. Press **F1** for shortcuts. Save your work with **Ctrl+S**; circuits are not autosaved.
-
-## Circuit templates
-
-Scroll the library or collapse Logic gates to reveal Circuit templates. Choose an example, then click the canvas. All inserted nodes and wires remain independently editable; Ctrl+Z undoes the entire insertion and Esc cancels placement.
-
-The majority output is 1 when at least two of A, B, C are 1. In the multiplexer, ABC selects D0–D7 with A the most significant address bit. Multi-input gates are expanded into two-input gates.
-
-## Editable ALUs
-
-| Width | Elements | One-bit wires |
+| Example | Components including inputs and outputs | Single-bit wires |
 |---|---:|---:|
-| 32 bits | 18,777 | 37,263 |
-| 64 bits | 73,617 | 146,671 |
+| 32-bit ALU | 18,777 | 37,263 |
+| 64-bit ALU | 73,617 | 146,671 |
 
-Operation codes: `000` addition, `001` subtraction, `010` multiplication, `011` integer division, `100` integer square root (rounded down). Operands are unsigned. R holds the result; HI holds the upper product word; REM holds the remainder. Carry, borrow, overflow, divide-by-zero, invalid-code and validity flags are exposed. Unsupported codes and division by zero return zero data with invalid status.
+The ALUs operate on unsigned binary numbers. Jump to a section in the library and select a gate or wire to dim unrelated connections. For older layouts, use **Arrange ALU wires**. Press **Ctrl+Z** to undo the layout change.
 
-The shared gate evaluator computes every operation. There is no hidden arithmetic block in these examples. Use section navigation or element-name search to inspect and edit the large circuit.
+| Opcode | Operation | Outputs |
+|---|---|---|
+| `000` | Addition | Sum R and carry |
+| `001` | Subtraction | Difference R and borrow |
+| `010` | Multiplication | Full product HI:R |
+| `011` | Integer division | Quotient R and remainder REM |
+| `100` | Square root of A | Integer root R rounded down and remainder REM |
+
+Division by zero has a dedicated flag. The simulation excludes propagation delays, feedback loops, flip-flops and memory. For a detailed ALU illustration, zoom in and export the visible area.
 
 ## Build from source
 
-Use Rust stable and your platform's native build tools:
-
-```sh
-cargo test --release --locked
-cargo build --release --locked
-cargo run --release --locked
-```
-
-Windows: Visual Studio Build Tools (C++ and Windows SDK) with Rust MSVC, or MinGW-w64 with Rust GNU. Output: `target/release/xor-112.exe`.
-
-Ubuntu/Debian dependencies:
+Install stable Rust and the native build tools for your platform. On Windows use Visual Studio Build Tools with C++ and the Windows SDK, or MinGW-w64. On macOS install Xcode Command Line Tools. For Ubuntu or Debian, install the following packages.
 
 ```sh
 sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xdg-desktop-portal xdg-desktop-portal-gtk
 ```
 
-macOS requires Xcode Command Line Tools. Linux/macOS output: `target/release/xor-112`. Windows was tested locally; [Actions](https://github.com/MrDenlol/XOR-112/actions) reports the actual results for all three platforms. Linux/macOS packaging is not provided as a signed installer.
-
-Examples are built into the application. Generate standalone files with:
+Run these commands from the repository root.
 
 ```sh
-cargo run --release --locked --example export_examples
+cargo build --release --locked
+cargo run --release --locked
+cargo test --release --locked
 ```
 
-Generated files appear in `examples/circuits/` and are included in the release archive. You can also pass a `.binary` file as the first command-line argument.
+Find the executable in `target/release/`. Run `cargo run --release --locked --example export_examples` to generate all six examples in `examples/circuits/`. Check Windows, Linux and macOS results in [GitHub Actions](https://github.com/MrDenlol/XOR-112/actions/workflows/build.yml).
 
-## Scope and documentation
+## Documentation and contributing
 
-This is a combinational logic simulator: electrical characteristics, propagation delays, clocks, flip-flops and memory are outside this version's scope. Cycles are rejected. Large circuits use a simplified overview and six undo snapshots.
+[User guide](docs/USER_GUIDE.en.md) &nbsp; | &nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp; | &nbsp; [Tests](docs/TESTING.md) &nbsp; | &nbsp; [Contributing](CONTRIBUTING.md) &nbsp; | &nbsp; [Report a bug](https://github.com/MrDenlol/XOR-112/issues/new/choose)
 
-Settings are stored under `XOR-112/settings.json` in Windows AppData, Linux XDG config or macOS Application Support. Existing `BinaryLogic` preferences are copied on first launch if no XOR-112 settings exist. Circuits remain compatible with the previous supported file versions.
-
-See the [Russian user guide](docs/USER_GUIDE.ru.md), [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md), [changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md).
-
-## XERJ Hub
-
-The project is included in [XERJ Corpus Hub — MrDenlol](https://hub.xerj.org/contributors/MrDenlol). The original Hub badge appears at the top of this page.
-
-## License
-
-[MIT](LICENSE). Dependency notices are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). No third-party textbook or reference photograph is distributed with this project.
+XOR-112 is listed on [XERJ Corpus Hub](https://hub.xerj.org/contributors/MrDenlol). Released under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt).

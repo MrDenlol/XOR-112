@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "title": "Большинство · 3 входа",
+  "title": "Большинство — 3 входа",
   "nodes": [
     {
       "id": 1,
@@ -61,7 +61,7 @@
     {
       "id": 8,
       "kind": "And",
-      "label": "¬A·B·C",
+      "label": "¬A B C",
       "x": 620.0,
       "y": 0.0,
       "value": "0"
@@ -77,7 +77,7 @@
     {
       "id": 10,
       "kind": "And",
-      "label": "A·¬B·C",
+      "label": "A ¬B C",
       "x": 620.0,
       "y": 160.0,
       "value": "0"
@@ -93,7 +93,7 @@
     {
       "id": 12,
       "kind": "And",
-      "label": "A·B·¬C",
+      "label": "A B ¬C",
       "x": 620.0,
       "y": 320.0,
       "value": "0"
@@ -109,7 +109,7 @@
     {
       "id": 14,
       "kind": "And",
-      "label": "A·B·C",
+      "label": "A B C",
       "x": 620.0,
       "y": 480.0,
       "value": "0"

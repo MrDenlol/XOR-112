@@ -19,9 +19,9 @@ impl Editor {
             self.circuit.alu64.as_mut().unwrap().operation = operation;
             self.message(
                 if xor_112::i18n::is_english() {
-                    format!("{} · code {}", operation.description(), operation.code())
+                    format!("{} — code {}", operation.description(), operation.code())
                 } else {
-                    format!("{} · код {}", operation.description(), operation.code())
+                    format!("{} — код {}", operation.description(), operation.code())
                 },
                 false,
             );
@@ -31,7 +31,7 @@ impl Editor {
         egui::SidePanel::right("alu_controls").exact_width(265.0).resizable(false)
             .frame(egui::Frame::new().fill(panel()).inner_margin(16.0)).show(ctx,|ui|{
             egui::ScrollArea::vertical().show(ui,|ui|{
-                ui.heading(tr("АЛУ · 64 бита"));
+                ui.heading(tr("АЛУ — 64 бита"));
                 ui.label(RichText::new(tr("Входы без знака. Старший бит слева.")).size(12.0).color(muted()));
                 ui.label(RichText::new("A").strong());
                 ui.add(egui::TextEdit::multiline(&mut self.alu_a).id(Id::new("alu_a")).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).desired_rows(4).char_limit(95));
@@ -40,7 +40,7 @@ impl Editor {
                 let values=parse_word(&self.alu_a).zip(parse_word(&self.alu_b));
                 let changed=values.is_some_and(|(a,b)|{let alu=self.circuit.alu64.as_ref().unwrap();a!=alu.a||b!=alu.b});
                 if values.is_none(){ui.colored_label(error(),tr("Введите от 1 до 64 бит: только 0 и 1. Пробелы допустимы."));}
-                if ui.add_enabled(changed,egui::Button::new(tr("Применить входы"))).clicked(){
+                if ui.add_enabled_ui(changed,|ui| ui.add_sized([ui.available_width(),32.0],egui::Button::new(tr("Применить входы")))).inner.clicked(){
                     let (a,b)=values.unwrap();self.checkpoint();let alu=self.circuit.alu64.as_mut().unwrap();alu.a=a;alu.b=b;
                     self.sync_alu_inputs();self.message(tr("Входы АЛУ обновлены"),false);
                 }
@@ -48,15 +48,15 @@ impl Editor {
                 ui.separator();ui.label(RichText::new(tr("ОПЕРАЦИЯ")).size(11.0).color(muted()));
                 for op in Operation::ALL{
                     let selected=self.circuit.alu64.as_ref().unwrap().operation==op;
-                    if ui.add_sized([225.0,29.0],egui::Button::new(format!("{}     {}",op.code(),op.title())).selected(selected).corner_radius(9)).on_hover_text(op.description()).clicked(){self.choose_operation(op);}
+                    if ui.add_sized([ui.available_width(),32.0],egui::Button::new(format!("{}     {}",op.code(),op.title())).selected(selected).corner_radius(9)).on_hover_text(op.description()).clicked(){self.choose_operation(op);}
                 }
                 let alu=self.circuit.alu64.as_ref().unwrap();let result=alu.evaluate();
                 ui.separator();
                 if result.divide_by_zero{ui.colored_label(error(),tr("Деление на ноль. Результат и остаток не определены."));}
                 else{
-                    word_readout(ui,tr("R · младшие 64 бита"),result.low);
+                    word_readout(ui,tr("R — младшие 64 бита"),result.low);
                     if ui.small_button(tr("Скопировать R")).clicked(){ctx.copy_text(binary(result.low));}
-                    if matches!(alu.operation,Operation::Multiply|Operation::Add){word_readout(ui,tr("HI · старшие 64 бита"),result.high);}
+                    if matches!(alu.operation,Operation::Multiply|Operation::Add){word_readout(ui,tr("HI — старшие 64 бита"),result.high);}
                     if matches!(alu.operation,Operation::Divide|Operation::Sqrt){word_readout(ui,tr("Остаток"),result.remainder);}
                 }
                 ui.add_space(8.0);ui.label(RichText::new(tr("ФЛАГИ")).size(11.0).color(muted()));
@@ -249,7 +249,7 @@ impl Editor {
                     painter.text(
                         r.center() + vec2(0.0, 21.0 * z),
                         Align2::CENTER_CENTER,
-                        format!("{} · {}", op.code(), op.description()),
+                        format!("{} — {}", op.code(), op.description()),
                         FontId::proportional(10.0 * z),
                         muted(),
                     );
@@ -292,7 +292,7 @@ impl Editor {
                 painter.text(
                     output.center_top() + vec2(0.0, 22.0 * z),
                     Align2::CENTER_CENTER,
-                    tr("R · 64 бита"),
+                    tr("R — 64 бита"),
                     FontId::proportional(18.0 * z),
                     ink(),
                 );

@@ -27,12 +27,15 @@ pub enum Theme {
 pub struct Preferences {
     pub language: Language,
     pub theme: Theme,
+    pub dark: bool,
     pub grid: bool,
     pub snap: bool,
     pub frames: bool,
     pub animation: bool,
+    pub orthogonal: bool,
     pub hide_properties: bool,
     pub hide_library: bool,
+    pub library_width: f32,
     pub zoom: f32,
 }
 impl Default for Preferences {
@@ -40,12 +43,15 @@ impl Default for Preferences {
         Self {
             language: Language::Russian,
             theme: Theme::Green,
+            dark: false,
             grid: true,
             snap: true,
             frames: true,
             animation: true,
+            orthogonal: false,
             hide_properties: false,
             hide_library: false,
+            library_width: 250.0,
             zoom: 1.0,
         }
     }
@@ -94,6 +100,10 @@ pub fn load(path: &Path) -> Result<Preferences, String> {
     if !p.zoom.is_finite() || !(0.005..=2.5).contains(&p.zoom) {
         p.zoom = 1.0;
     }
+    if !p.library_width.is_finite() {
+        p.library_width = 250.0;
+    }
+    p.library_width = p.library_width.clamp(228.0, 480.0);
     Ok(p)
 }
 pub fn save(path: &Path, p: &Preferences) -> Result<(), String> {
@@ -139,12 +149,15 @@ mod tests {
         let p = Preferences {
             language: Language::English,
             theme: Theme::Blue,
+            dark: true,
             grid: false,
             snap: false,
             frames: false,
             animation: false,
+            orthogonal: true,
             hide_properties: true,
             hide_library: true,
+            library_width: 310.0,
             zoom: 0.75,
         };
         save(&path, &p).unwrap();
@@ -153,6 +166,10 @@ mod tests {
         let p = load(&path).unwrap();
         assert_eq!(p.zoom, 1.);
         assert_eq!(p.theme, Theme::Gray);
+        assert!(
+            !p.orthogonal,
+            "legacy settings keep experimental routing disabled"
+        );
         assert!(
             !p.hide_properties && !p.hide_library,
             "older settings keep both panels visible"

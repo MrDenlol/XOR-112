@@ -1,5 +1,49 @@
 use super::*;
 
+/// A single mesh for all ALU pulses, instead of thousands of individual shapes.
+/// Phase is anchored to the canvas axes, so clipping never restarts the pulse.
+pub(super) fn append_alu_pulses(
+    mesh: &mut egui::epaint::Mesh,
+    points: [Pos2; 2],
+    zoom: f32,
+    time: f64,
+    source: NodeId,
+) {
+    let [a, b] = points;
+    let d = b - a;
+    let length = d.length();
+    if length < 0.1 {
+        return;
+    }
+    let dir = d / length;
+    let axis = if d.x.abs() > d.y.abs() {
+        a.x * dir.x
+    } else {
+        a.y * dir.y
+    };
+    let phase = ((time * 72.0 + source as f64 * 13.0 - axis as f64).rem_euclid(210.0)) as f32;
+    let normal = vec2(-dir.y, dir.x) * (zoom * 0.6).clamp(0.4, 1.0);
+    let mut head = phase - 210.0;
+    while head - 10.0 < length {
+        for (start, end, alpha) in [(-10.0_f32, -4.0_f32, 45), (-4.0, 4.0, 130), (4.0, 10.0, 45)] {
+            let lo = (head + start).max(0.0);
+            let hi = (head + end).min(length);
+            if lo >= hi {
+                continue;
+            }
+            let p = a + dir * lo;
+            let q = a + dir * hi;
+            let base = mesh.vertices.len() as u32;
+            for pos in [p - normal, p + normal, q + normal, q - normal] {
+                mesh.colored_vertex(pos, Color32::from_white_alpha(alpha));
+            }
+            mesh.add_triangle(base, base + 1, base + 2);
+            mesh.add_triangle(base, base + 2, base + 3);
+        }
+        head += 210.0;
+    }
+}
+
 /// Distance along the curve, rather than the Bezier parameter, keeps light speed
 /// constant. Clip before generating pulses so long ALU connections stay cheap.
 pub(super) fn draw_signal_wire(
@@ -16,6 +60,30 @@ pub(super) fn draw_signal_wire(
         return;
     }
     let points = wire_points(a, b);
+    draw_pulses(painter, &points, stroke, time, seed);
+}
+
+pub(super) fn draw_signal_path(
+    painter: &egui::Painter,
+    points: &[Pos2],
+    stroke: Stroke,
+    animated: bool,
+    time: f64,
+    seed: f64,
+) {
+    painter.add(egui::Shape::line(points.to_vec(), stroke));
+    if animated {
+        draw_pulses(painter, points, stroke, time, seed);
+    }
+}
+
+pub(super) fn draw_pulses(
+    painter: &egui::Painter,
+    points: &[Pos2],
+    stroke: Stroke,
+    time: f64,
+    seed: f64,
+) {
     let clip = painter.clip_rect().expand(3.0);
     let phase = ((time * 72.0 + seed * 13.0).rem_euclid(210.0)) as f32;
     let mut distance = 0.0;
@@ -63,7 +131,7 @@ pub(super) fn draw_signal_wire(
     }
 }
 
-fn clip_segment(a: Pos2, b: Pos2, r: Rect) -> Option<(f32, f32)> {
+pub(super) fn clip_segment(a: Pos2, b: Pos2, r: Rect) -> Option<(f32, f32)> {
     let d = b - a;
     let mut lo = 0.0_f32;
     let mut hi = 1.0_f32;

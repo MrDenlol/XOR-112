@@ -87,17 +87,18 @@ fn palette_button(ui: &mut egui::Ui, symbol: &str, label: &str, active: bool) ->
 
 impl Editor {
     pub(super) fn palette(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("library")
-            .default_width(228.)
-            .width_range(0.0..=228.0)
-            .resizable(false)
+        let result = egui::SidePanel::left("library")
+            .default_width(self.library_width)
+            .width_range(228.0..=480.0)
+            .resizable(true)
             .show_separator_line(false)
             .frame(card_frame())
             .show(ctx, |ui| {
-                ui.set_min_width(0.);
+                ui.set_width(ui.available_width());
                 panel_heading(ui, Icon::Library, tr("Библиотека элементов"));
                 egui::ScrollArea::vertical()
                     .id_salt("library_scroll")
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
                         self.netlist_navigation(ui);
                         egui::CollapsingHeader::new(RichText::new(tr("Элементы")).strong())
@@ -108,12 +109,15 @@ impl Editor {
                                     ui,
                                     "↖",
                                     tr("Выбор"),
-                                    self.tool.is_none() && self.template.is_none(),
+                                    self.tool.is_none()
+                                        && self.template.is_none()
+                                        && self.custom_template.is_none(),
                                 )
                                 .clicked()
                                 {
                                     self.tool = None;
                                     self.template = None;
+                                    self.custom_template = None;
                                     self.pending_pin = None;
                                     self.rewire = None;
                                 }
@@ -154,6 +158,7 @@ impl Editor {
                                         self.tool = None;
                                         self.pending_pin = None;
                                         self.rewire = None;
+                                        self.custom_template = None;
                                         self.template = Some(template);
                                         self.message(
                                             tr("Нажмите на холст для вставки схемы"),
@@ -162,8 +167,16 @@ impl Editor {
                                     }
                                 }
                             });
+                        ui.add_space(8.);
+                        egui::CollapsingHeader::new(
+                            RichText::new(tr("Пользовательские схемы")).strong(),
+                        )
+                        .id_salt("user_circuits")
+                        .default_open(true)
+                        .show_unindented(ui, |ui| self.user_library_controls(ui));
                     });
             });
+        self.library_width = result.response.rect.width();
     }
     fn library_item(&mut self, ui: &mut egui::Ui, kind: Kind) {
         let symbol = match kind {
@@ -181,6 +194,7 @@ impl Editor {
         {
             self.tool = Some(kind);
             self.template = None;
+            self.custom_template = None;
             self.pending_pin = None;
             self.rewire = None;
             self.message(
@@ -301,7 +315,7 @@ impl Editor {
                         {
                             self.set_zoom(self.zoom * 1.15);
                         }
-                        if icons::button(ui, Icon::Fit, tr("Показать всю схему · F"), true)
+                        if icons::button(ui, Icon::Fit, tr("Показать всю схему — F"), true)
                             .clicked()
                         {
                             self.fit_next = true;

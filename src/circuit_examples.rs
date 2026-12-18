@@ -20,8 +20,8 @@ impl Template {
         match self {
             Self::HalfAdder => tr("Полусумматор"),
             Self::FullAdder => tr("Полный сумматор"),
-            Self::Majority => tr("Большинство · 3 входа"),
-            Self::Mux8 => tr("Мультиплексор · 8:1"),
+            Self::Majority => tr("Большинство — 3 входа"),
+            Self::Mux8 => tr("Мультиплексор — 8:1"),
         }
     }
     pub fn build(self) -> Circuit {
@@ -62,10 +62,10 @@ impl Circuit {
         let nc = gate(&mut c, Kind::Not, 200., 480., "¬C", &[cc]);
         let mut terms = Vec::new();
         for (row, (inputs, label)) in [
-            ([na, b, cc], "¬A·B·C"),
-            ([a, nb, cc], "A·¬B·C"),
-            ([a, b, nc], "A·B·¬C"),
-            ([a, b, cc], "A·B·C"),
+            ([na, b, cc], "¬A B C"),
+            ([a, nb, cc], "A ¬B C"),
+            ([a, b, nc], "A B ¬C"),
+            ([a, b, cc], "A B C"),
         ]
         .into_iter()
         .enumerate()
@@ -132,7 +132,7 @@ impl Circuit {
                 Kind::And,
                 760.,
                 y,
-                &format!("D{i}·{i:03b}"),
+                &format!("D{i} {i:03b}"),
                 &[d, abc],
             ));
         }
@@ -166,13 +166,27 @@ impl Circuit {
         x: f32,
         y: f32,
     ) -> Result<Vec<NodeId>, String> {
+        self.insert_circuit(&template.build(), x, y)
+    }
+
+    pub fn insert_circuit(
+        &mut self,
+        source: &Circuit,
+        x: f32,
+        y: f32,
+    ) -> Result<Vec<NodeId>, String> {
+        source.validate()?;
+        if source.nodes.is_empty() || source.alu64.is_some() {
+            return Err(tr("Нет редактируемых элементов для вставки").into());
+        }
         if self.alu64.is_some() {
             return Err(
                 tr("Этот пример использует фиксированную функциональную схему АЛУ.").into(),
             );
         }
-        let source = template.build();
+        let source = source.clone();
         let (old_nodes, old_wires) = (self.nodes.len(), self.wires.len());
+        let old_paths = self.wire_paths.len();
         if old_nodes + source.nodes.len() > MAX_NODES || old_wires + source.wires.len() > MAX_WIRES
         {
             return Err(tr("Схема превышает допустимый размер.").into());
@@ -204,9 +218,20 @@ impl Circuit {
             to: ids[&w.to],
             port: w.port,
         }));
+        self.wire_paths
+            .extend(source.wire_paths.into_iter().map(|mut p| {
+                p.wire.from = ids[&p.wire.from];
+                p.wire.to = ids[&p.wire.to];
+                for point in &mut p.points {
+                    point[0] += x - min_x;
+                    point[1] += y - min_y;
+                }
+                p
+            }));
         if let Err(e) = self.validate() {
             self.nodes.truncate(old_nodes);
             self.wires.truncate(old_wires);
+            self.wire_paths.truncate(old_paths);
             return Err(e);
         }
         Ok(self.nodes[old_nodes..].iter().map(|n| n.id).collect())

@@ -42,7 +42,12 @@ pub fn load(path: &Path) -> Result<Circuit, String> {
 /// Write to a temporary file in the same directory; replace only after a full flush.
 pub fn save(path: &Path, circuit: &Circuit) -> Result<(), String> {
     circuit.validate()?;
-    let bytes = serde_json::to_vec_pretty(circuit).map_err(|e| e.to_string())?;
+    let bytes = if circuit.netlist.is_some() {
+        serde_json::to_vec(circuit)
+    } else {
+        serde_json::to_vec_pretty(circuit)
+    }
+    .map_err(|e| e.to_string())?;
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

@@ -82,14 +82,14 @@ impl Kind {
         match self {
             Self::Input => tr("Переключатель 0 / 1"),
             Self::Output => tr("Индикатор результата"),
-            Self::And => tr("И · оба входа равны 1"),
-            Self::Or => tr("ИЛИ · хотя бы один вход равен 1"),
-            Self::Not => tr("НЕ · инверсия входа"),
-            Self::Nand => tr("И-НЕ · инверсия AND"),
-            Self::Nor => tr("ИЛИ-НЕ · инверсия OR"),
-            Self::Xor => tr("Исключающее ИЛИ · входы различны"),
-            Self::Xnor => tr("Эквивалентность · входы совпадают"),
-            Self::Buffer => tr("Повторитель · копирует вход"),
+            Self::And => tr("И — оба входа равны 1"),
+            Self::Or => tr("ИЛИ — хотя бы один вход равен 1"),
+            Self::Not => tr("НЕ — инверсия входа"),
+            Self::Nand => tr("И-НЕ — инверсия AND"),
+            Self::Nor => tr("ИЛИ-НЕ — инверсия OR"),
+            Self::Xor => tr("Исключающее ИЛИ — входы различны"),
+            Self::Xnor => tr("Эквивалентность — входы совпадают"),
+            Self::Buffer => tr("Повторитель — копирует вход"),
         }
     }
     pub fn inputs(self) -> usize {
@@ -136,6 +136,14 @@ pub struct Wire {
     pub port: usize,
 }
 
+/// Optional presentation geometry. Electrical connectivity still lives in `wires`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WirePath {
+    pub wire: Wire,
+    pub points: Vec<[f32; 2]>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Circuit {
@@ -143,6 +151,8 @@ pub struct Circuit {
     pub title: String,
     pub nodes: Vec<Node>,
     pub wires: Vec<Wire>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wire_paths: Vec<WirePath>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alu64: Option<crate::alu64::Alu64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -172,6 +182,7 @@ impl Default for Circuit {
             title: tr("Новая схема").into(),
             nodes: vec![],
             wires: vec![],
+            wire_paths: vec![],
             alu64: None,
             netlist: None,
         }
@@ -188,7 +199,7 @@ impl Circuit {
     pub fn legacy_alu64_example() -> Self {
         Self {
             version: 2,
-            title: tr("АЛУ · 64 бита").into(),
+            title: tr("АЛУ — 64 бита").into(),
             alu64: Some(crate::alu64::Alu64::default()),
             ..Self::default()
         }
@@ -232,8 +243,15 @@ impl Circuit {
     pub fn remove(&mut self, id: NodeId) {
         self.nodes.retain(|n| n.id != id);
         self.wires.retain(|w| w.from != id && w.to != id);
+        self.prune_wire_paths();
+    }
+    pub fn prune_wire_paths(&mut self) {
+        let wires: HashSet<_> = self.wires.iter().map(|w| (w.from, w.to, w.port)).collect();
+        self.wire_paths
+            .retain(|p| wires.contains(&(p.wire.from, p.wire.to, p.wire.port)));
     }
     pub fn connect(&mut self, from: NodeId, to: NodeId, port: usize) -> Result<(), String> {
+        self.prune_wire_paths();
         let w = Wire { from, to, port };
         if self.wires.contains(&w) {
             return Ok(());
@@ -246,6 +264,24 @@ impl Circuit {
         Ok(())
     }
     pub fn validate(&self) -> Result<(), String> {
+        if self.wire_paths.len() > MAX_WIRES {
+            return Err(tr("Недопустимая форма провода").into());
+        }
+        let mut routes = HashSet::new();
+        let wires: HashSet<_> = self.wires.iter().map(|w| (w.from, w.to, w.port)).collect();
+        for path in &self.wire_paths {
+            if !(2..=256).contains(&path.points.len())
+                || !wires.contains(&(path.wire.from, path.wire.to, path.wire.port))
+                || !routes.insert((path.wire.from, path.wire.to, path.wire.port))
+                || path
+                    .points
+                    .iter()
+                    .flatten()
+                    .any(|v| !v.is_finite() || v.abs() > 100_000.0)
+            {
+                return Err(tr("Недопустимая форма провода").into());
+            }
+        }
         if self.version
             != if self.netlist.is_some() {
                 3
@@ -395,17 +431,25 @@ impl Circuit {
             .iter()
             .position(|w| *w == original)
             .ok_or(tr("Провод больше не существует."))?;
+        let old_paths = self.wire_paths.clone();
+        if original != replacement {
+            self.wire_paths.retain(|p| p.wire != original);
+        }
         self.wires[index] = replacement;
         if let Err(error) = self.validate() {
             self.wires[index] = original;
+            self.wire_paths = old_paths;
             return Err(error);
+        }
+        if original != replacement {
+            self.wire_paths.retain(|p| p.wire != original);
         }
         Ok(())
     }
     pub fn truth_table(&self) -> Result<TruthTable, String> {
         self.truth_table_page(0)
     }
-    /// At most 256 rows are materialized; 24 input bits remain practical to browse.
+    /// At most 256 rows are materialized; 48 input bits can be addressed without materializing the full table.
     pub fn truth_table_page(&self, page: usize) -> Result<TruthTable, String> {
         if self.alu64.is_some() {
             return Err(tr("Полная таблица для 128 входных битов слишком велика. Проверяйте АЛУ изменением входов и выбором операции.").into());
@@ -423,8 +467,8 @@ impl Circuit {
             .filter(|n| n.kind == Kind::Output)
             .map(|n| (n.id, n.label.clone()))
             .collect();
-        if inputs.len() > 24 {
-            return Err(tr("Таблица истинности доступна для схем с числом входов до 24.").into());
+        if inputs.len() > 48 || inputs.len() >= usize::BITS as usize {
+            return Err(tr("Таблица истинности доступна для схем с числом входов до 48.").into());
         }
         if outputs.is_empty() {
             return Err(tr("Добавьте хотя бы один элемент «Выход».").into());
@@ -628,7 +672,7 @@ mod tests {
     #[test]
     fn table_limit_and_duplicate_ids() {
         let mut c = Circuit::half_adder();
-        for _ in 0..23 {
+        for _ in 0..47 {
             c.add(Kind::Input, 0.0, 0.0).unwrap();
         }
         assert!(c.truth_table().is_err());

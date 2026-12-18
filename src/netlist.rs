@@ -349,9 +349,9 @@ pub fn build(width: usize) -> Circuit {
     .collect();
     g.c.version = 3;
     g.c.title = if crate::i18n::is_english() {
-        format!("ALU · {n} bits · gates")
+        format!("ALU — {n} bits — gates")
     } else {
-        format!("АЛУ · {n} бита · вентили")
+        format!("АЛУ — {n} бита — вентили")
     };
     g.c.netlist = Some(Layout {
         bits: n,
@@ -364,6 +364,9 @@ pub fn build(width: usize) -> Circuit {
         flags,
         sections,
     });
+    if n >= 32 {
+        crate::alu_routing::arrange(&mut g.c);
+    }
     g.c.validate().expect("generated graph must be valid");
     g.c
 }

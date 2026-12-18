@@ -4,12 +4,15 @@ impl Editor {
         Preferences {
             language: self.language,
             theme: self.theme,
+            dark: self.dark,
             grid: self.grid,
             snap: self.snap,
             frames: self.show_frames,
             animation: self.animate_wires,
+            orthogonal: self.orthogonal,
             hide_properties: self.hide_properties,
             hide_library: self.hide_library,
+            library_width: self.library_width,
             zoom: self.zoom,
         }
     }
@@ -20,12 +23,15 @@ impl Editor {
                 Ok(p) => {
                     self.language = p.language;
                     self.theme = p.theme;
+                    self.dark = p.dark;
                     self.grid = p.grid;
                     self.snap = p.snap;
                     self.show_frames = p.frames;
                     self.animate_wires = p.animation;
+                    self.orthogonal = p.orthogonal;
                     self.hide_properties = p.hide_properties;
                     self.hide_library = p.hide_library;
+                    self.library_width = p.library_width;
                     self.zoom = p.zoom;
                     self.fit_next = false;
                     self.settings_seen = p.clone();
@@ -38,12 +44,17 @@ impl Editor {
             }
         }
         xor_112::i18n::set_language(self.language);
+        appearance::set_dark(self.dark);
         appearance::apply(ctx, self.theme);
+        self.reload_library();
     }
     pub(super) fn prepare_preferences(&mut self, ctx: &egui::Context) {
         xor_112::i18n::set_language(self.language);
         appearance::set_theme(self.theme);
-        if ctx.style().visuals.selection.stroke.color != accent() {
+        appearance::set_dark(self.dark);
+        if ctx.style().visuals.selection.stroke.color != accent()
+            || ctx.style().visuals.dark_mode != self.dark
+        {
             appearance::apply(ctx, self.theme);
         }
     }

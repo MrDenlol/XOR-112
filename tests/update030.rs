@@ -29,6 +29,13 @@ fn browse_24_inputs_without_materializing_millions_of_rows() {
     }
     assert_eq!(c, before);
     c.add(Kind::Input, 0., 0.).unwrap();
+    assert!(
+        c.truth_table().is_ok(),
+        "the previous 24-input limit has been raised"
+    );
+    for _ in 0..24 {
+        c.add(Kind::Input, 0., 0.).unwrap();
+    }
     assert!(c.truth_table().is_err());
 }
 

@@ -10,6 +10,8 @@ pub enum Icon {
     Redo,
     Delete,
     Copy,
+    Duplicate,
+    Paste,
     Table,
     Fit,
     Home,
@@ -129,10 +131,11 @@ pub fn paint(p: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             p.circle_filled(at(12., 18.), rect.width() / 24., color);
         }
         Icon::Info => {
+            let base = p.ctx().style().visuals.extreme_bg_color;
             let fill = Color32::from_rgb(
-                (255. * 0.9 + color.r() as f32 * 0.1) as u8,
-                (255. * 0.9 + color.g() as f32 * 0.1) as u8,
-                (255. * 0.9 + color.b() as f32 * 0.1) as u8,
+                (base.r() as f32 * 0.9 + color.r() as f32 * 0.1) as u8,
+                (base.g() as f32 * 0.9 + color.g() as f32 * 0.1) as u8,
+                (base.b() as f32 * 0.9 + color.b() as f32 * 0.1) as u8,
             );
             p.circle_filled(at(12., 12.), rect.width() * 0.43, fill);
             p.circle_stroke(at(12., 12.), rect.width() * 0.43, stroke);
@@ -244,6 +247,23 @@ pub fn paint(p: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         }
         Icon::Copy => {
             box_at((8., 8.), (21., 22.), 2.);
+            path(&[(16., 5.), (16., 2.), (3., 2.), (3., 16.), (5., 16.)]);
+        }
+        Icon::Paste => {
+            box_at((5., 4.), (20., 22.), 2.);
+            p.rect_filled(
+                Rect::from_min_max(at(8., 2.), at(17., 6.)),
+                2.,
+                p.ctx().style().visuals.panel_fill,
+            );
+            box_at((8., 2.), (17., 6.), 1.);
+            line((9., 11.), (16., 11.));
+            line((9., 15.), (16., 15.));
+        }
+        Icon::Duplicate => {
+            box_at((8., 8.), (21., 22.), 2.);
+            line((11., 15.), (18., 15.));
+            line((14.5, 11.5), (14.5, 18.5));
             path(&[(16., 5.), (16., 2.), (3., 2.), (3., 16.), (5., 16.)]);
         }
         Icon::Table => {

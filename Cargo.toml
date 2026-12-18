@@ -1,6 +1,6 @@
 [package]
 name = "xor-112"
-version = "2.1.0"
+version = "2.4.0"
 edition = "2021"
 description = "Binary logic circuit editor with fully editable 32-bit and 64-bit ALUs"
 repository = "https://github.com/MrDenlol/XOR-112"
@@ -16,6 +16,8 @@ rfd = "=0.15.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+arboard = { version = "=3.7.0", default-features = false }
 
 [profile.release]
 opt-level = 2

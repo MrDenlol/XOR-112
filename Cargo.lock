@@ -300,17 +300,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "xor-112"
-version = "2.1.0"
-dependencies = [
- "eframe",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "bit-set"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3615,6 +3604,19 @@ name = "xml-rs"
 version = "0.8.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
+
+[[package]]
+name = "xor-112"
+version = "2.4.0"
+dependencies = [
+ "arboard",
+ "eframe",
+ "image",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "yoke"

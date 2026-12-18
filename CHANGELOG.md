@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0 — 2026-12-18
+
+- Select, move, copy, paste, duplicate and delete groups with internal wiring.
+- Import, rename, reorder and remove custom circuit templates in a persistent library.
+- Route wires around components, switch to orthogonal wiring, split segments and drag bends. Store manual paths in `.binary` files.
+- Navigate full connections in the expanded ALUs with stable rendering order, cached wire meshes and selection highlighting.
+- Switch between disconnected truth tables on one canvas. Evaluate up to 48 inputs in pages of 256 rows.
+- Export the complete circuit or the visible canvas to PNG with a maximum side of 4096 pixels.
+- Added a resizable library and dark mode for every accent color. Refined gate shapes, frame indicators, scrollbars and property controls.
+
 ## 2.1.0 — 2026-12-06
 
 - Stable canvas position when toggling sidebars.

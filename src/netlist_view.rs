@@ -10,6 +10,16 @@ impl Editor {
             .or_else(|| self.circuit.node(id))
     }
     pub(super) fn cached_evaluation(&mut self) -> Arc<Evaluation> {
+        if self.manual_index.len() != self.circuit.wire_paths.len() {
+            self.wire_spatial_key = None;
+            self.manual_index = self
+                .circuit
+                .wire_paths
+                .iter()
+                .enumerate()
+                .map(|(i, p)| ((p.wire.from, p.wire.to, p.wire.port), i))
+                .collect();
+        }
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         self.circuit.nodes.len().hash(&mut hash);
         for n in &self.circuit.nodes {
@@ -62,6 +72,7 @@ impl Editor {
             self.zoom = 0.8;
             self.pan = self.canvas_rect.size() * 0.5 - point.to_vec2() * self.zoom;
             self.fit_next = false;
+            self.group.clear();
             self.selected = Some(id);
             self.selected_wire = None;
             self.tool = None;
@@ -112,7 +123,7 @@ impl Editor {
         ui.label(RichText::new(tr("УЧАСТКИ АЛУ")).size(10.0).color(muted()));
         egui::ComboBox::from_id_salt("sections")
             .selected_text(tr("Перейти к участку…"))
-            .width(155.0)
+            .width(ui.available_width())
             .show_ui(ui, |ui| {
                 for s in &l.sections {
                     if ui.button(tr(&s.name)).clicked() {
@@ -124,9 +135,15 @@ impl Editor {
         ui.add(
             egui::TextEdit::singleline(&mut self.find_gate)
                 .hint_text(tr("Имя или ID элемента"))
-                .desired_width(155.0),
+                .desired_width(ui.available_width()),
         );
-        if ui.button(tr("Найти элемент")).clicked() {
+        if ui
+            .add_sized(
+                [ui.available_width(), 32.0],
+                egui::Button::new(tr("Найти элемент")),
+            )
+            .clicked()
+        {
             let q = self.find_gate.trim().to_lowercase();
             let id = q
                 .parse::<NodeId>()
@@ -152,7 +169,16 @@ impl Editor {
                 self.message(tr("Элемент не найден"), true);
             }
         }
-        if ui.button(tr("Вся схема")).clicked() {
+        if ui
+            .add_sized(
+                [ui.available_width(), 32.0],
+                egui::Button::new(tr("Упорядочить провода АЛУ")),
+            )
+            .clicked()
+        {
+            self.checkpoint();
+            xor_112::alu_routing::arrange(&mut self.circuit);
+            self.clear_selection();
             self.fit_next = true;
         }
         ui.label(
@@ -181,9 +207,9 @@ impl Editor {
         if let Some(id) = self.selected {
             ui.label(
                 RichText::new(if xor_112::i18n::is_english() {
-                    format!("ID: {id} · connections")
+                    format!("ID: {id} — connections")
                 } else {
-                    format!("ID: {id} · соединения")
+                    format!("ID: {id} — соединения")
                 })
                 .size(11.0)
                 .color(muted()),
@@ -212,7 +238,7 @@ impl Editor {
                         let other = if w.to == id { w.from } else { w.to };
                         let label = self.connection_node_name(other);
                         let text = format!(
-                            "{} {label} · {} {}",
+                            "{} {label} — {} {}",
                             if w.to == id { tr("Из") } else { tr("В") },
                             tr("Контакт"),
                             w.port + 1
@@ -236,9 +262,9 @@ impl Editor {
         }
         egui::CollapsingHeader::new(tr("Входы и операция"))
             .default_open(true)
-            .show(ui, |ui| {
+            .show_unindented(ui, |ui| {
                 ui.label(
-                    RichText::new(tr("Без знака · старший бит слева"))
+                    RichText::new(tr("Без знака — старший бит слева"))
                         .size(11.0)
                         .color(muted()),
                 );
@@ -248,7 +274,7 @@ impl Editor {
                         egui::TextEdit::multiline(draft)
                             .id_salt(name)
                             .font(egui::TextStyle::Monospace)
-                            .desired_width(192.0)
+                            .desired_width(f32::INFINITY)
                             .desired_rows(l.bits.div_ceil(16))
                             .char_limit(95),
                     );
@@ -272,16 +298,25 @@ impl Editor {
                     ui.colored_label(error(), tr("Часть входов A/B удалена."));
                 }
                 if ui
-                    .add_enabled(
-                        valid_inputs && parsed.is_some(),
-                        egui::Button::new(tr("Применить входы")),
-                    )
+                    .add_enabled_ui(valid_inputs && parsed.is_some(), |ui| {
+                        ui.add_sized(
+                            [ui.available_width(), 32.0],
+                            egui::Button::new(tr("Применить входы")),
+                        )
+                    })
+                    .inner
                     .clicked()
                 {
                     let (a, b) = parsed.unwrap();
                     self.drive_netlist(a, b, None);
                 }
-                if ui.small_button(tr("Прочитать входы с холста")).clicked() {
+                if ui
+                    .add_sized(
+                        [ui.available_width(), 32.0],
+                        egui::Button::new(tr("Прочитать входы с холста")),
+                    )
+                    .clicked()
+                {
                     self.sync_netlist_inputs();
                 }
                 let op = read_word(eval, &l.op);
@@ -299,12 +334,15 @@ impl Editor {
                 .enumerate()
                 {
                     if ui
-                        .add_enabled(
-                            can_select,
-                            egui::Button::new(format!("{code:03b}   {name}"))
-                                .selected(op == Some(code as u64))
-                                .corner_radius(9),
-                        )
+                        .add_enabled_ui(can_select, |ui| {
+                            ui.add_sized(
+                                [ui.available_width(), 32.0],
+                                egui::Button::new(format!("{code:03b}   {name}"))
+                                    .selected(op == Some(code as u64))
+                                    .corner_radius(9),
+                            )
+                        })
+                        .inner
                         .clicked()
                     {
                         self.checkpoint();
