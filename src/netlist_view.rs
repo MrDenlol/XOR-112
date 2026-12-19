@@ -9,16 +9,22 @@ impl Editor {
             .filter(|n| n.id == id)
             .or_else(|| self.circuit.node(id))
     }
+    pub(super) fn refresh_path_index(&mut self) {
+        if self.manual_index.len() != self.circuit.wire_paths.len() {
+            self.manual_index.clear();
+            self.manual_index.extend(
+                self.circuit
+                    .wire_paths
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| ((p.wire.from, p.wire.to, p.wire.port), i)),
+            );
+        }
+    }
     pub(super) fn cached_evaluation(&mut self) -> Arc<Evaluation> {
         if self.manual_index.len() != self.circuit.wire_paths.len() {
             self.wire_spatial_key = None;
-            self.manual_index = self
-                .circuit
-                .wire_paths
-                .iter()
-                .enumerate()
-                .map(|(i, p)| ((p.wire.from, p.wire.to, p.wire.port), i))
-                .collect();
+            self.refresh_path_index();
         }
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         self.circuit.nodes.len().hash(&mut hash);

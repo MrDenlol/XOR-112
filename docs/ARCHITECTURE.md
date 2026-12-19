@@ -8,6 +8,9 @@ The simulator is a library; the native egui/eframe editor is the binary. Graph e
 | `circuit_examples.rs` | Majority, multiplexer and editable template insertion with unique IDs |
 | `shell_view.rs` | Library, status bar and reusable panel presentation |
 | `netlist.rs` | Fully expanded ALU generator and arithmetic regression tests |
+| `auto_layout.rs` | Level assignment, ordering and placement of disconnected circuit components |
+| `workspace_tools.rs` | Canvas notes, cached minimap, context actions and group layout |
+| `recovery.rs` | Per-window file locks, background recovery snapshots and restore dialog |
 | `storage.rs` | Versioned JSON, validation and atomic file replacement |
 | `editor.rs`, `ribbon.rs` | Canvas interaction, history and commands |
 | `netlist_view.rs` | Large-graph navigation, input buses and evaluation cache |

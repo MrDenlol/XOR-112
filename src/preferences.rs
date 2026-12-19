@@ -29,6 +29,9 @@ pub struct Preferences {
     pub theme: Theme,
     pub dark: bool,
     pub grid: bool,
+    pub minimap: bool,
+    pub autosave: bool,
+    pub interval: u64,
     pub snap: bool,
     pub frames: bool,
     pub animation: bool,
@@ -45,6 +48,9 @@ impl Default for Preferences {
             theme: Theme::Green,
             dark: false,
             grid: true,
+            minimap: true,
+            autosave: true,
+            interval: 30,
             snap: true,
             frames: true,
             animation: true,
@@ -100,6 +106,9 @@ pub fn load(path: &Path) -> Result<Preferences, String> {
     if !p.zoom.is_finite() || !(0.005..=2.5).contains(&p.zoom) {
         p.zoom = 1.0;
     }
+    if !matches!(p.interval, 10 | 30 | 60) {
+        p.interval = 30;
+    }
     if !p.library_width.is_finite() {
         p.library_width = 250.0;
     }
@@ -151,6 +160,9 @@ mod tests {
             theme: Theme::Blue,
             dark: true,
             grid: false,
+            minimap: false,
+            autosave: false,
+            interval: 60,
             snap: false,
             frames: false,
             animation: false,

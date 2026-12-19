@@ -1,6 +1,14 @@
-# XOR-112 2.4.0 user guide
+# XOR-112 2.5.0 user guide
 
 [Русский](USER_GUIDE.ru.md) | [Project overview](../README.en.md)
+
+## Try the 2.5.0 features
+
+- Choose **Comment** in the **Elements** section and click the canvas. You can also right-click empty space and choose **Add comment**, or press **Ctrl+M**. Click **Apply** or press **Ctrl+Enter**. Drag the note to move it, double-click to edit, or press **Delete** to remove it. Comments are saved in the circuit and exported to PNG. Files containing comments require 2.5.0 or later.
+- Click empty space and choose **Arrange circuit** in Properties, or select a group and choose **Auto layout**. This arranges gates from left to right and reroutes internal wires. Undo restores manual paths. Use group properties to align them in a row or column. Three or more elements can be distributed horizontally or vertically. **Ctrl+Z** undoes the entire operation.
+- Right-click an element, group, wire or comment for its menu. Removing a wire now requires choosing the command. Right-drag still pans the canvas.
+- Open an ALU and click or drag on the bottom-right minimap to navigate. The map shows right-angle connections. Toggle it with **Ctrl+Shift+M** or under **Home → Display**.
+- **Settings → Recovery** controls automatic snapshots of modified circuits. Choose 10, 30 (default) or 60 seconds. On Windows the folder is `%APPDATA%\XOR-112\recovery`. After a crash, choose to restore, defer or delete the snapshot. Use **Ctrl+S** to save the recovered copy under a new name. Saving or explicitly discarding the edits removes the current recovery copy.
 
 ## First circuit
 

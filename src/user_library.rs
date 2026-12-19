@@ -259,6 +259,7 @@ impl Editor {
             if insert {
                 match storage::load(&path) {
                     Ok(c) => {
+                        self.tools.placing = false;
                         self.custom_template = Some(Arc::new(c));
                         self.template = None;
                         self.tool = None;

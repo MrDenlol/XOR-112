@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+- Navigate large circuits with an interactive minimap showing orthogonal wires. Toggle it with Ctrl+Shift+M.
+- Place movable comments from the library, the context menu or Ctrl+M. Include notes in saved circuits and PNG exports.
+- Align and distribute groups, or arrange a selection or an entire circuit by signal flow.
+- Speed up layout and routing in expanded 32-bit and 64-bit ALUs.
+- Recover unsaved edits from separate background snapshots at 10, 30 or 60 second intervals.
+- Right-click the canvas, a group, a gate, a comment or a wire for relevant commands.
+
 ## 2.4.0 — 2026-12-18
 
 - Select, move, copy, paste, duplicate and delete groups with internal wiring.

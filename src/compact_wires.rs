@@ -72,6 +72,9 @@ impl Editor {
             .filter(|n| n.kind.has_output())
             .find_map(|n| {
                 let a = self.screen(pos2(n.x + NODE_SIZE.x, n.y + 40.0), rect);
+                if (p - a).length_sq() > (180. * self.zoom + 40.).powi(2) {
+                    return None;
+                }
                 let hit = self.stub_label_rect(a, true).contains(p)
                     || segment_distance(
                         p,
@@ -94,6 +97,34 @@ impl Editor {
             })
     }
 
+    // A group layout changes geometry, not wire identities. Keep the existing
+    // tile lists as a conservative superset, and always consider incident wires.
+    // The usual intersection filter discards stale coverage. Rebuild when edits
+    // have accumulated, topology changed or there was no valid index.
+    pub(super) fn reindex_alu_selection(&mut self, indices: &[usize]) {
+        let Some((old, eval)) = self.wire_spatial_key.take() else {
+            return;
+        };
+        if old != self.router.fingerprint || self.evaluation.as_ref().map(|e| e.0) != Some(eval) {
+            return;
+        }
+        let mut delta = vec![];
+        for &idx in indices {
+            let id = self.circuit.nodes[idx].id;
+            delta.extend(self.incoming.get(&id).into_iter().flatten().copied());
+            delta.extend(self.outgoing.get(&id).into_iter().flatten().copied());
+        }
+        if self.wire_global.len() + delta.len() > 8192 {
+            return;
+        }
+        self.wire_global.extend(delta);
+        self.wire_global.sort_unstable();
+        self.wire_global.dedup();
+        self.candidate_cache.get_mut().clear();
+        self.router.refresh(&self.circuit.nodes);
+        self.wire_spatial_key = Some((self.router.fingerprint, eval));
+        self.refresh_path_index();
+    }
     pub(super) fn prepare_wire_spatial(&mut self) {
         let key = (
             self.router.fingerprint,
@@ -102,7 +133,9 @@ impl Editor {
         if self.wire_spatial_key == Some(key) {
             return;
         }
-        self.wire_cells.clear();
+        for bucket in self.wire_cells.values_mut() {
+            bucket.clear();
+        }
         self.candidate_cache.borrow_mut().clear();
         self.wire_global.clear();
         for (i, w) in self.circuit.wires.iter().enumerate() {
@@ -111,7 +144,6 @@ impl Editor {
                 .get(&(w.from, w.to, w.port))
                 .and_then(|&j| self.circuit.wire_paths.get(j))
             {
-                let mut cells = HashSet::new();
                 for segment in path.points.windows(2) {
                     let r = Rect::from_two_pos(
                         pos2(segment[0][0], segment[0][1]),
@@ -123,17 +155,20 @@ impl Editor {
                         for y in
                             (r.top() / 2048.).floor() as i32..=(r.bottom() / 2048.).floor() as i32
                         {
-                            cells.insert((x, y));
+                            // Wires are processed consecutively. Repeated cells on
+                            // the same wire always have this index at the tail.
+                            let bucket = self.wire_cells.entry((x, y)).or_default();
+                            if bucket.last() != Some(&i) {
+                                bucket.push(i);
+                            }
                         }
                     }
-                }
-                for cell in cells {
-                    self.wire_cells.entry(cell).or_default().push(i);
                 }
             } else {
                 self.wire_global.push(i);
             }
         }
+        self.wire_cells.retain(|_, v| !v.is_empty());
         self.wire_spatial_key = Some(key);
     }
     pub(super) fn connection_candidates(&self, area: Rect, canvas: Rect) -> Vec<usize> {

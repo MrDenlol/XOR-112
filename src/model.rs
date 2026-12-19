@@ -146,6 +146,14 @@ pub struct WirePath {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Comment {
+    pub x: f32,
+    pub y: f32,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Circuit {
     pub version: u32,
     pub title: String,
@@ -153,6 +161,8 @@ pub struct Circuit {
     pub wires: Vec<Wire>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wire_paths: Vec<WirePath>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Comment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alu64: Option<crate::alu64::Alu64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -183,6 +193,7 @@ impl Default for Circuit {
             nodes: vec![],
             wires: vec![],
             wire_paths: vec![],
+            comments: vec![],
             alu64: None,
             netlist: None,
         }
@@ -264,6 +275,19 @@ impl Circuit {
         Ok(())
     }
     pub fn validate(&self) -> Result<(), String> {
+        if self.comments.len() > 1024
+            || (!self.comments.is_empty() && self.alu64.is_some())
+            || self.comments.iter().any(|c| {
+                !c.x.is_finite()
+                    || !c.y.is_finite()
+                    || c.x.abs() > 100_000.
+                    || c.y.abs() > 100_000.
+                    || c.text.trim().is_empty()
+                    || c.text.chars().count() > 500
+            })
+        {
+            return Err(tr("Недопустимый комментарий").into());
+        }
         if self.wire_paths.len() > MAX_WIRES {
             return Err(tr("Недопустимая форма провода").into());
         }
@@ -347,10 +371,9 @@ impl Circuit {
                 return Err(tr("Недопустимое направление или контакт провода.").into());
             }
             if !ports.insert((w.to, w.port)) {
-                return Err(tr(
-                    "Этот вход уже занят. Сначала удалите его провод правой кнопкой мыши.",
-                )
-                .into());
+                return Err(
+                    tr("Этот вход уже занят. Удалите провод через контекстное меню.").into(),
+                );
             }
         }
         self.order()?;

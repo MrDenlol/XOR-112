@@ -156,7 +156,7 @@ impl Editor {
                                                     tr("Удалить"),
                                                     tr("Удалить — Delete"),
                                                     self.selected.is_some()
-                                                        || self.selected_wire.is_some(),
+                                                        || self.selected_wire.is_some() || self.tools.selected.is_some(),
                                                     58.,
                                                 )
                                                 .clicked()
@@ -222,6 +222,7 @@ impl Editor {
                                                         &mut self.animate_wires,
                                                         tr("Анимация проводов"),
                                                     );
+                                                    ribbon_checkbox(ui,&mut self.minimap,tr("Мини-карта")).on_hover_text("Ctrl+Shift+M");
                                                 });
                                                 ui.vertical(|ui| {
                                                     ui.set_width(245.0);
@@ -299,15 +300,20 @@ impl Editor {
                                             });
                                         });
                                         divider(ui);
-                                        ui.vertical(|ui| {
-                                            ui.add_space(18.);
-                                            ui.label(
-                                                RichText::new(tr(
-                                                    "Настройки сохраняются автоматически",
-                                                ))
-                                                .size(12.)
-                                                .color(muted()),
-                                            );
+                                        group(ui,300.,tr("Восстановление"),|ui| {
+                                            ui.add_space(4.);
+                                            ribbon_checkbox(ui,&mut self.autosave,tr("Автосохранение копии")).on_hover_text(tr("Исходный файл изменяется только при ручном сохранении."));
+                                            ui.add_space(5.);
+                                            ui.add_enabled_ui(self.autosave, |ui| {ui.horizontal(|ui|{
+                                                for seconds in [10,30,60] {
+                                                    let chosen=self.interval==seconds;
+                                                    if ui.add_sized([72.,28.],egui::Button::new(format!("{} {}",seconds,tr("сек.")))
+                                                        .selected(chosen).corner_radius(6)
+                                                        .stroke(Stroke::new(1_f32, if chosen {accent()} else {ui.visuals().widgets.inactive.bg_stroke.color}))).clicked(){
+                                                        self.interval=seconds;
+                                                    }
+                                                }
+                                            });});
                                         });
                                     }
                                 });

@@ -21,6 +21,7 @@ impl Editor {
         }
     }
     pub(super) fn select_all(&mut self) {
+        self.tools.deselect();
         self.tool = None;
         self.template = None;
         self.custom_template = None;
@@ -31,6 +32,7 @@ impl Editor {
         self.selected_wire = None;
     }
     pub(super) fn toggle_group(&mut self, id: NodeId) {
+        self.tools.deselect();
         self.tool = None;
         self.template = None;
         self.custom_template = None;
@@ -158,7 +160,11 @@ impl Editor {
         response: &egui::Response,
         rect: Rect,
     ) {
-        if self.template.is_some() || self.custom_template.is_some() || self.tool.is_some() {
+        if self.tools.placing
+            || self.template.is_some()
+            || self.custom_template.is_some()
+            || self.tool.is_some()
+        {
             return;
         }
         if response.contains_pointer() && ctx.input(|i| i.pointer.primary_pressed()) {
@@ -250,7 +256,7 @@ impl Editor {
                     );
                     self.selected = self.group.first().copied();
                 } else if let Some((origin, grab)) = self.drag_origin {
-                    self.dirty_cache.set(None);
+                    self.changed();
                     let mut delta = drag_position(origin, grab, world, self.snap) - origin;
                     for (_, p) in &self.group_origins {
                         delta.x = delta.x.clamp(-100000.0 - p.x, 100000.0 - p.x);

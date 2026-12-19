@@ -187,6 +187,7 @@ impl Circuit {
         let source = source.clone();
         let (old_nodes, old_wires) = (self.nodes.len(), self.wires.len());
         let old_paths = self.wire_paths.len();
+        let old_comments = self.comments.len();
         if old_nodes + source.nodes.len() > MAX_NODES || old_wires + source.wires.len() > MAX_WIRES
         {
             return Err(tr("Схема превышает допустимый размер.").into());
@@ -213,6 +214,12 @@ impl Circuit {
             n.y += y - min_y;
             self.nodes.push(n);
         }
+        self.comments
+            .extend(source.comments.into_iter().map(|mut c| {
+                c.x += x - min_x;
+                c.y += y - min_y;
+                c
+            }));
         self.wires.extend(source.wires.into_iter().map(|w| Wire {
             from: ids[&w.from],
             to: ids[&w.to],
@@ -232,6 +239,7 @@ impl Circuit {
             self.nodes.truncate(old_nodes);
             self.wires.truncate(old_wires);
             self.wire_paths.truncate(old_paths);
+            self.comments.truncate(old_comments);
             return Err(e);
         }
         Ok(self.nodes[old_nodes..].iter().map(|n| n.id).collect())

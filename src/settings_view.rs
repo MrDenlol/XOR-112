@@ -6,6 +6,9 @@ impl Editor {
             theme: self.theme,
             dark: self.dark,
             grid: self.grid,
+            minimap: self.minimap,
+            autosave: self.autosave,
+            interval: self.interval,
             snap: self.snap,
             frames: self.show_frames,
             animation: self.animate_wires,
@@ -25,6 +28,9 @@ impl Editor {
                     self.theme = p.theme;
                     self.dark = p.dark;
                     self.grid = p.grid;
+                    self.minimap = p.minimap;
+                    self.autosave = p.autosave;
+                    self.interval = p.interval;
                     self.snap = p.snap;
                     self.show_frames = p.frames;
                     self.animate_wires = p.animation;

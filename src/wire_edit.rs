@@ -16,7 +16,14 @@ impl Editor {
             .get(&(w.from, w.to, w.port))
             .and_then(|&i| self.circuit.wire_paths.get(i))
             .filter(|p| p.wire == w)
-            .or_else(|| self.circuit.wire_paths.iter().find(|p| p.wire == w))?;
+            .or_else(|| {
+                // A missing entry in a complete index means automatic routing.
+                if self.manual_index.len() == self.circuit.wire_paths.len() {
+                    None
+                } else {
+                    self.circuit.wire_paths.iter().find(|p| p.wire == w)
+                }
+            })?;
         let mut p: Vec<_> = saved.points.iter().map(|p| pos2(p[0], p[1])).collect();
         if p.len() < 4 {
             return None;
@@ -184,7 +191,7 @@ impl Editor {
         self.wire_drag = Some(drag);
     }
     fn store_wire_path(&mut self, wire: Wire, points: Vec<Pos2>) {
-        self.dirty_cache.set(None);
+        self.changed();
         self.alu_paint_cache.get_mut().take();
         self.candidate_cache.borrow_mut().clear();
         let replacement = WirePath {

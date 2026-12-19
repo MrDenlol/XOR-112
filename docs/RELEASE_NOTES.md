@@ -1,27 +1,25 @@
 ## Русский
 
-В XOR-112 2.4.0 можно собрать фрагмент схемы один раз, сохранить его в своей библиотеке и использовать в других проектах.
+Скачайте **XOR-112-v2.5.0-windows-x64.zip**, распакуйте архив и запустите **xor-112.exe**. Внутри есть шесть примеров и руководства на русском и английском языках.
 
-- Выделяйте элементы рамкой и перемещайте, копируйте или дублируйте их вместе с внутренними проводами.
-- Импортируйте файлы `.binary` в «Пользовательские схемы». Перетаскивайте, переименовывайте и удаляйте записи.
-- Перемещайте участки провода мышью. Ctrl + щелчок делит участок, а команда «Автоматическая форма провода» возвращает автоматическую прокладку.
-- Переключайте таблицы истинности независимых схем на одном холсте. Поддерживается до 48 входов на таблицу и до 256 строк на страницу.
-- В АЛУ на 32 и 64 бита видны полные маршруты проводов. Выделение помогает проследить сигнал, а повторное использование геометрии ускоряет отрисовку.
-- Экспортируйте всю схему или видимую область в PNG через стрелку рядом с «Сохранить». Для редактирования по-прежнему используйте `.binary`.
-- Включайте тёмное оформление в разделе «Настройки → Тема» с любым из трёх цветов. Исправлены контуры вентилей и индикатор «Рамки элементов».
+- **Мини-карта** показывает прямоугольные соединения. Щёлкните по ней или перетащите указатель, чтобы переместиться по схеме. Переключатель — **Ctrl+Shift+M**.
+- **Комментарии** можно добавить из библиотеки элементов или через **Ctrl+M**. Двойной щелчок открывает редактирование. Заметки сохраняются в схеме и видны при экспорте в PNG.
+- **Авторасстановка** размещает группу или всю схему по направлению сигнала. Также доступны выравнивание в ряд и столбец и равные интервалы. **Ctrl+Z** возвращает прежнее расположение и маршруты проводов.
+- **АЛУ на 32 и 64 бита** быстрее перерисовываются после перемещения группы. Редактор повторно использует данные о проводах, которых не коснулись изменения.
+- **Восстановление** сохраняет отдельную копию изменённой схемы каждые 10, 30 или 60 секунд. По умолчанию выбран интервал 30 секунд. После сбоя редактор предложит открыть копию.
+- Правый щелчок открывает **контекстное меню**. Чтобы удалить провод, выберите соответствующую команду.
 
-**Windows x64** — распакуйте `XOR-112-v2.4.0-windows-x64.zip` и запустите `xor-112.exe`. В архиве шесть примеров. Контрольная сумма находится в `SHA256SUMS.txt`.
+Файлы `.binary` прежних версий открываются в 2.5.0. Для схем с комментариями нужна версия 2.5.0 или новее.
 
 ## English
 
-XOR-112 2.4.0 lets you build a circuit once, keep it in your library and reuse it across projects.
+Download **XOR-112-v2.5.0-windows-x64.zip**, extract it and run **xor-112.exe**. The archive includes six sample circuits and guides in English and Russian.
 
-- Drag a selection box to move, copy or duplicate a group with its internal wires.
-- Import `.binary` files into Custom circuits. Drag to reorder entries, rename them or remove them.
-- Drag wire segments, Ctrl-click to split a segment or choose Reset wire routing to restore automatic routing.
-- Switch between truth tables for disconnected circuits on the same canvas. Each table supports up to 48 inputs and 256 rows per page.
-- Trace complete wire paths in both expanded ALUs. Selection isolates a signal and cached geometry speeds up rendering.
-- Export the entire circuit or the visible area as PNG from the arrow beside Save. Keep the `.binary` file for editing.
-- Choose Dark mode alongside any of the three colors in Settings → Theme. Gate outlines and the Element frames indicator have also been corrected.
+- Click or drag on the **minimap** to navigate large designs. It shows right-angle connections and toggles with **Ctrl+Shift+M**.
+- Add **comments** from the component library or with **Ctrl+M**. Double-click to edit. Comments appear in saved circuits and PNG exports.
+- Use **Auto layout** to arrange a group or the entire circuit by signal flow. Align rows and columns or distribute elements evenly. **Ctrl+Z** restores positions and routing.
+- Expanded **32-bit and 64-bit ALUs** redraw faster after group layout by reusing data for unaffected wires.
+- **Recovery** saves a separate snapshot of modified circuits every 10, 30 or 60 seconds. The default is 30 seconds. After a crash, the editor offers to restore the copy.
+- Right-click for **context menus**. To delete a wire, select the command from its menu.
 
-**Windows x64** — extract `XOR-112-v2.4.0-windows-x64.zip` and run `xor-112.exe`. The archive contains six examples. Check the download against `SHA256SUMS.txt`.
+Existing `.binary` files open in 2.5.0. Circuits containing comments require 2.5.0 or later.

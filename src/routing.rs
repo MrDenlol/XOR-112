@@ -16,8 +16,13 @@ pub(super) struct Router {
     pub(super) fingerprint: u64,
     manual_clear: RefCell<HashMap<(NodeId, NodeId, usize, u64), bool>>,
     obstacles: Vec<(NodeId, Rect)>,
+    horizontal: HashMap<i32, Vec<(f32, usize)>>,
+    vertical: HashMap<i32, Vec<(f32, usize)>>,
     cells: HashMap<(i32, i32), Vec<usize>>,
     cache: RefCell<HashMap<(NodeId, NodeId, usize, bool), Route>>,
+}
+fn lane(v: f32) -> i32 {
+    (v / 32.).floor() as i32
 }
 fn cell(v: f32) -> i32 {
     (v / 256.0).floor() as i32
@@ -58,13 +63,28 @@ impl Router {
         }
         self.fingerprint = key;
         self.obstacles.clear();
-        self.cells.clear();
+        for v in self.cells.values_mut() {
+            v.clear();
+        }
+        for v in self
+            .horizontal
+            .values_mut()
+            .chain(self.vertical.values_mut())
+        {
+            v.clear();
+        }
         self.cache.get_mut().clear();
         self.manual_clear.get_mut().clear();
         for n in nodes {
             let r = Rect::from_min_size(pos2(n.x, n.y), NODE_SIZE);
             let i = self.obstacles.len();
             self.obstacles.push((n.id, r));
+            for y in lane(r.top() - 28.)..=lane(r.bottom() + 8.) {
+                self.horizontal.entry(y).or_default().push((n.x, i));
+            }
+            for x in lane(r.left() - 8.)..=lane(r.right() + 8.) {
+                self.vertical.entry(x).or_default().push((n.y, i));
+            }
             let padded = r.expand(40.0);
             for x in cell(padded.left())..=cell(padded.right()) {
                 for y in cell(padded.top())..=cell(padded.bottom()) {
@@ -72,43 +92,119 @@ impl Router {
                 }
             }
         }
-    }
-    fn indices(&self, r: Rect) -> Vec<usize> {
-        let mut seen = HashSet::new();
-        // Avoid traversing an enormous empty bounding box for a long ALU wire.
-        let cells = (cell(r.right()) - cell(r.left()) + 1) as i64
-            * (cell(r.bottom()) - cell(r.top()) + 1) as i64;
-        if cells > 4096 {
-            return self
-                .obstacles
-                .iter()
-                .enumerate()
-                .filter(|(_, (_, o))| o.expand(40.0).intersects(r))
-                .map(|(i, _)| i)
-                .collect();
+        self.cells.retain(|_, v| !v.is_empty());
+        for v in self
+            .horizontal
+            .values_mut()
+            .chain(self.vertical.values_mut())
+        {
+            if !v.is_sorted_by(|a, b| a.0 <= b.0) {
+                v.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            }
         }
-        for x in cell(r.left())..=cell(r.right()) {
-            for y in cell(r.top())..=cell(r.bottom()) {
-                if let Some(v) = self.cells.get(&(x, y)) {
-                    seen.extend(v.iter().copied());
+    }
+    // A* is only used for sparse regions. Stop gathering as soon as we know
+    // the local graph would exceed its limit, even on a cross-ALU connection.
+    fn local_obstacles(&self, r: Rect) -> Option<Vec<usize>> {
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        let mut visit = |i: usize| {
+            if self.obstacles[i].1.expand(40.).intersects(r) && seen.insert(i) {
+                out.push(i);
+                if out.len() > 256 {
+                    return None;
+                }
+            }
+            Some(())
+        };
+        let (x0, x1, y0, y1) = (
+            cell(r.left()),
+            cell(r.right()),
+            cell(r.top()),
+            cell(r.bottom()),
+        );
+        if (x1 - x0 + 1) as i64 * (y1 - y0 + 1) as i64 > 4096 {
+            for i in 0..self.obstacles.len() {
+                visit(i)?;
+            }
+        } else {
+            for x in x0..=x1 {
+                for y in y0..=y1 {
+                    if let Some(v) = self.cells.get(&(x, y)) {
+                        for &i in v {
+                            visit(i)?;
+                        }
+                    }
                 }
             }
         }
-        seen.into_iter()
-            .filter(|&i| self.obstacles[i].1.expand(40.0).intersects(r))
-            .collect()
+        Some(out)
     }
     fn clear(&self, a: Pos2, b: Pos2, from: NodeId, to: NodeId) -> bool {
         let bbox = Rect::from_two_pos(a, b).expand(0.1);
-        self.indices(bbox).into_iter().all(|i| {
+        let free = |i: usize| {
             let (id, r) = self.obstacles[i];
-            let r = if id == from || id == to {
+            let padded = if id == from || id == to {
                 r.shrink(0.1)
             } else {
-                Rect::from_min_max(r.min - vec2(8.0, 28.0), r.max + vec2(8.0, 8.0))
+                Rect::from_min_max(r.min - vec2(8., 28.), r.max + vec2(8., 8.))
             };
-            !intersects(a, b, r)
-        })
+            !intersects(a, b, padded)
+        };
+        // Most ALU paths run along long, shared, horizontal/vertical lanes.
+        // Query a sorted strip instead of materialising a set of every gate
+        // in every tile along the segment. Stop at the first obstruction.
+        if a.x == b.x || a.y == b.y {
+            let vertical = a.x == b.x;
+            let (strips, axis, lo, hi) = if vertical {
+                (
+                    &self.vertical,
+                    a.x,
+                    bbox.top() - NODE_SIZE.y - 8.,
+                    bbox.bottom() + 28.,
+                )
+            } else {
+                (
+                    &self.horizontal,
+                    a.y,
+                    bbox.left() - NODE_SIZE.x - 8.,
+                    bbox.right() + 8.,
+                )
+            };
+            let Some(strip) = strips.get(&lane(axis)) else {
+                return true;
+            };
+            let start = strip.partition_point(|&(v, _)| v < lo);
+            for &(v, i) in &strip[start..] {
+                if v > hi {
+                    break;
+                }
+                if !free(i) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // Short curve samples need no de-duplication or allocation.
+        let (x0, x1, y0, y1) = (
+            cell(bbox.left()),
+            cell(bbox.right()),
+            cell(bbox.top()),
+            cell(bbox.bottom()),
+        );
+        if (x1 - x0 + 1) as i64 * (y1 - y0 + 1) as i64 > 4096 {
+            return (0..self.obstacles.len()).all(free);
+        }
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                if let Some(bucket) = self.cells.get(&(x, y)) {
+                    if !bucket.iter().copied().all(free) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
     }
     pub(super) fn stub_end(&self, pin: Pos2, desired: Pos2, owner: NodeId) -> Pos2 {
         if self.clear(pin, desired, owner, owner) {
@@ -194,8 +290,7 @@ impl Router {
             }
         }
         let bounds = Rect::from_two_pos(start, end).expand(160.0);
-        let obstacles = self.indices(bounds);
-        if obstacles.len() <= 256 {
+        if let Some(obstacles) = self.local_obstacles(bounds) {
             let mut xs = vec![start.x, end.x, bounds.left(), bounds.right()];
             let mut ys = vec![start.y, end.y, bounds.top(), bounds.bottom()];
             for i in obstacles {
@@ -422,6 +517,42 @@ mod tests {
                     "crossed {}",
                     n.id
                 );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod strip_tests {
+    use super::*;
+    #[test]
+    fn strip_index_agrees_with_direct_collision_checks() {
+        let mut c = Circuit::default();
+        for row in -5..=5 {
+            for col in -5..=5 {
+                c.add(Kind::And, col as f32 * 181.25, row as f32 * 139.75)
+                    .unwrap();
+            }
+        }
+        let mut router = Router::default();
+        router.refresh(&c.nodes);
+        for i in -1200..=1200 {
+            let u = i as f32;
+            for (a, b) in [
+                (pos2(u, -1800.), pos2(u, 1900.)),
+                (pos2(1700., u), pos2(-1400., u)),
+                (pos2(u, -200.), pos2(u + 55., -220.)),
+                (pos2(10., u), pos2(88., u)),
+            ] {
+                let direct = router.obstacles.iter().all(|&(id, r)| {
+                    let r = if id == 1 || id == 61 {
+                        r.shrink(0.1)
+                    } else {
+                        Rect::from_min_max(r.min - vec2(8., 28.), r.max + vec2(8., 8.))
+                    };
+                    !intersects(a, b, r)
+                });
+                assert_eq!(router.clear(a, b, 1, 61), direct, "{a:?} {b:?}");
             }
         }
     }

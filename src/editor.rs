@@ -14,6 +14,8 @@ mod ribbon;
 #[path = "shell_view.rs"]
 mod shell_view;
 use shell_view::{panel_heading, result_band};
+#[path = "auto_layout.rs"]
+mod auto_layout;
 #[path = "compact_wires.rs"]
 mod compact_wires;
 #[path = "gate_shapes.rs"]
@@ -22,6 +24,8 @@ mod gate_shapes;
 mod groups;
 #[path = "png_export.rs"]
 mod png_export;
+#[path = "recovery.rs"]
+mod recovery;
 #[path = "routing.rs"]
 mod routing;
 #[path = "settings_view.rs"]
@@ -32,6 +36,8 @@ mod user_library;
 mod wire_animation;
 #[path = "wire_edit.rs"]
 mod wire_edit;
+#[path = "workspace_tools.rs"]
+mod workspace_tools;
 use appearance::*;
 use eframe::egui::{
     self, pos2, vec2, Align2, Color32, FontId, Id, Key, PointerButton, Pos2, Rect, RichText, Sense,
@@ -116,6 +122,11 @@ pub struct Editor {
     canvas_rect: Rect,
     fit_next: bool,
     grid: bool,
+    minimap: bool,
+    tools: workspace_tools::Tools,
+    recovery: recovery::Recovery,
+    autosave: bool,
+    interval: u64,
     snap: bool,
     show_frames: bool,
     animate_wires: bool,
@@ -157,6 +168,7 @@ impl Editor {
         let mut app = Self::from_context(&cc.egui_ctx);
         app.restore_preferences(&cc.egui_ctx, xor_112::preferences::path());
         app.reload_library();
+        app.find_recovery();
         app.circuit = Circuit::half_adder();
         app.saved = app.circuit.clone();
         if let Some(path) = std::env::args_os().nth(1) {
@@ -253,6 +265,11 @@ impl Editor {
             canvas_rect: Rect::NOTHING,
             fit_next: true,
             grid: true,
+            minimap: true,
+            tools: Default::default(),
+            recovery: Default::default(),
+            autosave: true,
+            interval: 30,
             snap: true,
             show_frames: true,
             animate_wires: true,
@@ -301,7 +318,13 @@ impl Editor {
         self.status = s.into();
         self.status_error = error;
     }
+    fn changed(&mut self) {
+        self.tools.map = None;
+        self.recovery.changed = true;
+        self.dirty_cache.set(None);
+    }
     fn checkpoint(&mut self) {
+        self.changed();
         self.dirty_pending = true;
         self.alu_paint_cache.get_mut().take();
         self.dirty_cache.set(None);
@@ -321,6 +344,7 @@ impl Editor {
     }
     fn undo(&mut self) {
         if let Some(c) = self.undo.pop() {
+            self.changed();
             self.redo.push(std::mem::replace(&mut self.circuit, c));
             self.clear_selection();
             self.message(tr("Действие отменено"), false);
@@ -328,12 +352,15 @@ impl Editor {
     }
     fn redo(&mut self) {
         if let Some(c) = self.redo.pop() {
+            self.changed();
             self.undo.push(std::mem::replace(&mut self.circuit, c));
             self.clear_selection();
             self.message(tr("Действие повторено"), false);
         }
     }
     fn clear_selection(&mut self) {
+        self.tools.placing = false;
+        self.tools.deselect();
         self.alu_paint_cache.get_mut().take();
         self.dirty_cache.set(None);
         self.manual_index.clear();
@@ -353,6 +380,8 @@ impl Editor {
         self.rename = None;
     }
     fn replace(&mut self, c: Circuit, path: Option<PathBuf>) {
+        self.discard_snapshot();
+        self.tools = Default::default();
         self.saved = c.clone();
         self.circuit = c;
         self.path = path;
@@ -391,6 +420,7 @@ impl Editor {
         }
         match storage::save(&path, &self.circuit) {
             Ok(()) => {
+                self.discard_snapshot();
                 self.saved = self.circuit.clone();
                 self.dirty_cache.set(Some(false));
                 self.message(
@@ -438,10 +468,18 @@ impl Editor {
                     }
                 }
             }
-            Action::Quit => self.allow_close = true,
+            Action::Quit => {
+                self.discard_snapshot();
+                self.allow_close = true;
+            }
         }
     }
     fn delete(&mut self) {
+        if self.tools.selected.is_some() && self.selected.is_none() && self.selected_wire.is_none()
+        {
+            self.delete_comment();
+            return;
+        }
         if self.selected.is_some() {
             let ids = self.selection_ids();
             self.checkpoint();
@@ -480,6 +518,9 @@ impl Editor {
         self.paste_group();
     }
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.tools.edit.is_some() || self.recovery.has_offer() || self.tools.menu_open {
+            return;
+        }
         if ctx.input(|i| i.key_pressed(Key::F1))
             && self.confirm.is_none()
             && self.rename.is_none()
@@ -537,6 +578,34 @@ impl Editor {
         }
 
         if command {
+            if ctx.input(|i| {
+                i.modifiers.shift
+                    && !i.modifiers.alt
+                    && i.events.iter().any(|e| {
+                        matches!(
+                            e,
+                            egui::Event::Key {
+                                key: Key::M,
+                                pressed: true,
+                                repeat: false,
+                                ..
+                            }
+                        )
+                    })
+            }) {
+                self.minimap = !self.minimap;
+                return;
+            }
+            if ctx.input(|i| !i.modifiers.shift && i.key_pressed(Key::M))
+                && self.circuit.alu64.is_none()
+            {
+                let p = ctx
+                    .pointer_hover_pos()
+                    .filter(|p| self.canvas_rect.contains(*p))
+                    .unwrap_or(self.canvas_rect.center());
+                self.new_comment(self.world(p, self.canvas_rect));
+                return;
+            }
             if ctx.input(|i| i.key_pressed(Key::A)) {
                 self.select_all();
             }
@@ -703,17 +772,22 @@ impl Editor {
                     ui.separator();
                     ui.add_space(3.0);
                     if self.selection_count() > 1 {
-                        ui.heading(format!(
+                        ui.label(RichText::new(format!(
                             "{}: {}",
                             tr("Выбрано элементов"),
                             self.selection_count()
-                        ));
-                        if ui.button(tr("Копировать группу")).clicked() {
+                        )).size(16.).strong());
+                        self.alignment_controls(ui);
+                        if ui.add_sized([ui.available_width(),30.],egui::Button::new(tr("Копировать группу"))).clicked() {
                             self.copy_selection(ctx);
                         }
-                        if ui.button(tr("Удалить группу")).clicked() {
+                        if ui.add_sized([ui.available_width(),30.],egui::Button::new(tr("Удалить группу"))).clicked() {
                             self.delete();
                         }
+                    } else if self.tools.selected.is_some() && self.selected.is_none() && self.selected_wire.is_none() {
+                        ui.heading(tr("Комментарий"));
+                        if ui.add_sized([ui.available_width(),32.],egui::Button::new(tr("Изменить текст"))).clicked(){self.edit_comment();}
+                        if ui.add_sized([ui.available_width(),32.],egui::Button::new(tr("Удалить комментарий"))).clicked(){self.delete_comment();}
                     } else if let Some(n) =
                         self.selected.and_then(|id| self.circuit.node(id)).cloned()
                     {
@@ -814,6 +888,10 @@ impl Editor {
                                 .size(13.0)
                                 .color(muted()),
                         );
+                        if self.circuit.nodes.len()>1 && self.circuit.netlist.is_none() {
+                            let layout=ui.add_sized([ui.available_width(),32.],egui::Button::new(tr("Упорядочить схему")));
+                            if layout.clicked(){self.auto_layout(ctx,true);}
+                        }
                     }
                     ui.add_space(3.0);
                     ui.separator();
@@ -958,13 +1036,13 @@ impl Editor {
         }
         None
     }
-    fn fit(&mut self, rect: Rect) {
-        if self.circuit.nodes.is_empty() {
+    fn fit(&mut self, ctx: &egui::Context, rect: Rect) {
+        if self.circuit.nodes.is_empty() && self.circuit.comments.is_empty() {
             self.zoom = 1.0;
             self.pan = vec2(60.0, 100.0);
             return;
         }
-        let mut bounds = Rect::NOTHING;
+        let mut bounds = self.comment_bounds(ctx);
         for n in &self.circuit.nodes {
             bounds = bounds.union(Rect::from_min_size(pos2(n.x, n.y), NODE_SIZE));
         }
@@ -1037,6 +1115,7 @@ impl Editor {
                     Ok(()) => {
                         self.dirty_cache.set(None);
                         if old != self.circuit {
+                            self.changed();
                             self.undo.push(old);
                             if self.undo.len()
                                 > if self.circuit.nodes.len() > 10000 {
@@ -1086,16 +1165,27 @@ impl Editor {
                     ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
                 self.update_canvas_rect(rect);
                 if self.fit_next {
-                    self.fit(rect);
+                    self.fit(ctx, rect);
                     self.fit_next = false;
                 }
-                let pointer = response.hover_pos();
-                let blocked = self.confirm.is_some()
+                let modal = self.tools.edit.is_some()
+                    || self.recovery.has_offer()
+                    || self.confirm.is_some()
                     || self.truth.is_some()
                     || self.rename.is_some()
                     || self.help_open
                     || self.library_rename.is_some()
                     || self.library_delete.is_some();
+                let popup = response.context_menu_opened();
+                let map = self.map_view(ctx, rect);
+                let on_map = self.map_input(ui, rect, map, modal || popup);
+                let on_comment = !modal
+                    && !popup
+                    && !on_map
+                    && !self.tools.placing
+                    && self.comment_input(&response, rect);
+                let blocked = modal || popup || on_map || on_comment;
+                let pointer = response.hover_pos().filter(|_| !blocked);
                 if !blocked {
                     if let Some(p) = pointer {
                         let scroll = ctx.input(|i| i.smooth_scroll_delta.y);
@@ -1104,6 +1194,12 @@ impl Editor {
                             self.zoom = (self.zoom * (scroll * 0.002).exp()).clamp(0.005, 2.5);
                             self.pan = p - rect.min - before.to_vec2() * self.zoom;
                         }
+                    }
+                    if !self.tools.placing
+                        && response.contains_pointer()
+                        && ctx.input(|i| i.pointer.primary_pressed())
+                    {
+                        self.tools.deselect();
                     }
                     self.group_drag(ctx, &response, rect);
                     self.update_wire_drag(ctx, rect);
@@ -1128,7 +1224,9 @@ impl Editor {
                     }
                     if response.clicked_by(PointerButton::Primary) && !was_dragging {
                         if let Some(p) = pointer {
-                            if let Some(source) = self.custom_template.clone() {
+                            if self.tools.placing {
+                                self.new_comment(self.world(p, rect));
+                            } else if let Some(source) = self.custom_template.clone() {
                                 let world = snap_position(self.world(p, rect), self.snap);
                                 self.place_custom(&source, world);
                             } else if ctx.input(|i| i.modifiers.shift || i.modifiers.command) {
@@ -1235,30 +1333,9 @@ impl Editor {
                             }
                         }
                     }
-                    if response.clicked_by(PointerButton::Secondary) {
-                        if let Some(p) = pointer {
-                            let wire = match self.pin_at(p, rect) {
-                                Some(Pin::In(id, port)) => self
-                                    .circuit
-                                    .wires
-                                    .iter()
-                                    .position(|w| w.to == id && w.port == port),
-                                _ => self.wire_at(p, rect),
-                            };
-                            if let Some(i) = wire {
-                                self.checkpoint();
-                                self.circuit.wires.remove(i);
-                                self.circuit.prune_wire_paths();
-                                self.selected_wire = None;
-                                self.message(tr("Провод удалён"), false);
-                            }
-                            self.pending_pin = None;
-                            self.rewire = None;
-                            self.tool = None;
-                            self.template = None;
-                            self.custom_template = None;
-                        }
-                    }
+                }
+                if !blocked || response.context_menu_opened() {
+                    self.canvas_menu(&response, rect);
                 }
                 let painter = ui.painter_at(rect);
                 if self.grid {
@@ -1389,7 +1466,7 @@ impl Editor {
                         }
                     }
                 }
-                if self.circuit.nodes.is_empty() {
+                if self.circuit.nodes.is_empty() && self.circuit.comments.is_empty() {
                     painter.text(
                         rect.center() - vec2(0.0, 20.0),
                         Align2::CENTER_CENTER,
@@ -1398,7 +1475,19 @@ impl Editor {
                         muted(),
                     );
                 }
-                if self.template.is_some() || self.custom_template.is_some() {
+                if self.tools.placing {
+                    if let Some(p) = pointer {
+                        let top = self.screen(snap_position(self.world(p, rect), self.snap), rect);
+                        painter.rect(
+                            Rect::from_min_size(top, vec2(180., 40.) * self.zoom),
+                            6.,
+                            accent().gamma_multiply(0.10),
+                            Stroke::new(1.3_f32, accent()),
+                            egui::StrokeKind::Inside,
+                        );
+                        ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+                    }
+                } else if self.template.is_some() || self.custom_template.is_some() {
                     if let Some(p) = pointer.filter(|p| rect.contains(*p)) {
                         let source = self
                             .custom_template
@@ -1447,6 +1536,8 @@ impl Editor {
                 } else if hover_pin.is_some() {
                     ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
                 }
+                self.paint_comments(&painter, rect, true);
+                self.paint_map(&painter, rect, map);
             });
     }
     fn place_template(&mut self, template: Template, position: Pos2) {
@@ -1945,10 +2036,16 @@ impl Editor {
         }
         self.dialogs(ctx);
         self.library_dialogs(ctx);
+        self.comment_dialog(ctx);
+        self.recovery_dialog(ctx);
         self.persist_preferences(ctx);
         if std::mem::take(&mut self.dirty_pending) {
             self.dirty_cache.set(None);
         }
+        if self.selected.is_some() || self.selected_wire.is_some() {
+            self.tools.deselect();
+        }
+        self.autosave_tick(ctx);
         // Immediate-mode painting can display a just-edited value one frame late.
         if ctx.input(|i| i.pointer.any_released() || !i.events.is_empty()) {
             ctx.request_repaint();
@@ -2052,6 +2149,8 @@ mod ui_tests {
     use super::*;
     use egui::{Event, Modifiers, RawInput};
     include!("revision_tests.rs");
+    include!("update250_tests.rs");
+    include!("alu_layout_tests.rs");
 
     fn frame(
         app: &mut Editor,

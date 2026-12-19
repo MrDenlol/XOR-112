@@ -63,6 +63,10 @@ impl Editor {
             return Rect::from_min_max(pos2(-30., -30.), pos2(1030., 640.));
         }
         let mut bounds = Rect::NOTHING;
+        if !self.circuit.comments.is_empty() {
+            let _ = egui::Context::default()
+                .run(Default::default(), |ctx| bounds = self.comment_bounds(ctx));
+        }
         for n in &self.circuit.nodes {
             bounds = bounds.union(Rect::from_min_size(pos2(n.x, n.y), NODE_SIZE).expand(40.));
         }
@@ -214,6 +218,7 @@ impl Editor {
                 for n in &self.circuit.nodes {
                     self.paint_node(&painter, n, rect, &eval, None);
                 }
+                self.paint_comments(&painter, rect, false);
                 if self.zoom < 0.12 {
                     if let Some(layout) = &self.circuit.netlist {
                         for section in &layout.sections {
@@ -286,7 +291,7 @@ fn top_left(a: Pos2, b: Pos2) -> bool {
     b.y < a.y || (b.y == a.y && b.x > a.x)
 }
 
-fn rasterize(
+pub(super) fn rasterize(
     width: u32,
     height: u32,
     primitives: Vec<egui::ClippedPrimitive>,
@@ -394,6 +399,23 @@ fn rasterize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn v250_png_includes_notes_but_not_minimap_or_selection() {
+        let ctx = egui::Context::default();
+        let mut app = Editor::from_context(&ctx);
+        let before = app.export_bounds();
+        app.circuit.comments.push(xor_112::model::Comment {
+            x: before.right() + 60.,
+            y: 100.,
+            text: "Проверка заметок".into(),
+        });
+        let after = app.export_bounds();
+        assert!(after.right() > before.right() + 150.);
+        let first = app.render_png(true).unwrap();
+        app.minimap = false;
+        app.tools.selected = Some(0);
+        assert_eq!(first, app.render_png(true).unwrap());
+    }
     #[test]
     fn ribbon_indicators_render_cleanly_at_windows_scales() {
         for scale in [1.0, 1.25, 1.5, 2.0] {

@@ -110,11 +110,13 @@ impl Editor {
                                     "↖",
                                     tr("Выбор"),
                                     self.tool.is_none()
+                                        && !self.tools.placing
                                         && self.template.is_none()
                                         && self.custom_template.is_none(),
                                 )
                                 .clicked()
                                 {
+                                    self.tools.placing = false;
                                     self.tool = None;
                                     self.template = None;
                                     self.custom_template = None;
@@ -123,6 +125,16 @@ impl Editor {
                                 }
                                 for kind in [Kind::Input, Kind::Output] {
                                     self.library_item(ui, kind);
+                                }
+                                if palette_button(ui, "T", tr("Комментарий"), self.tools.placing)
+                                    .on_hover_text(tr("Выберите место на холсте для комментария"))
+                                    .clicked()
+                                {
+                                    self.clear_selection();
+                                    self.tool = None;
+                                    self.template = None;
+                                    self.custom_template = None;
+                                    self.tools.placing = true;
                                 }
                             });
                         ui.add_space(8.);
@@ -159,6 +171,7 @@ impl Editor {
                                         self.pending_pin = None;
                                         self.rewire = None;
                                         self.custom_template = None;
+                                        self.tools.placing = false;
                                         self.template = Some(template);
                                         self.message(
                                             tr("Нажмите на холст для вставки схемы"),
@@ -192,6 +205,7 @@ impl Editor {
             .on_hover_text(kind.description())
             .clicked()
         {
+            self.tools.placing = false;
             self.tool = Some(kind);
             self.template = None;
             self.custom_template = None;
