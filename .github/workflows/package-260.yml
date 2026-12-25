@@ -20,6 +20,7 @@ jobs:
   package:
     if: github.repository == 'MrDenlol/XOR-112'
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -62,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev
+          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libxkbcommon-x11-0 libxkbcommon-x11-dev libegl1 libgl1 libx11-xcb1 libxcb-xkb1 libxcb-render0 libxinerama1 libxfixes3 libxext6 libxi6 libxrandr2 libxcursor1 libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev
           test "$(git -C source rev-parse HEAD)" = "$SOURCE"
           cargo build --manifest-path source/Cargo.toml --release --locked
           cp source/target/release/xor-112 .

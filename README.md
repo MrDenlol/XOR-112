@@ -27,7 +27,7 @@
 | Linux x86-64 | `XOR-112-v2.6.0-linux-x64.tar.gz` | Распакуйте архив и выполните `./xor-112` из папки `XOR-112`. |
 | macOS на Apple Silicon | `XOR-112-v2.6.0-macos-arm64.zip` | Распакуйте ZIP, перенесите `XOR-112.app` в «Программы» и откройте приложение. |
 
-У приложения для macOS локальная подпись без нотариального заверения Apple. Система может заблокировать первый запуск. Сборка Linux рассчитана на Ubuntu 22.04 и совместимые системы с glibc 2.35 или новее. Для запуска нужны графический рабочий стол и OpenGL.
+У приложения для macOS локальная подпись без нотариального заверения Apple. Система может заблокировать первый запуск. Сборка Linux рассчитана на Ubuntu 22.04 и совместимые системы с glibc 2.35 или новее. Для запуска нужен графический рабочий стол с OpenGL. Если в Ubuntu с X11 не хватает библиотеки клавиатуры, установите её командой `sudo apt install libxkbcommon-x11-0`.
 
 В полусумматоре выставьте оба входа в `1`. Получится `0` на выходе «Сумма» и `1` на выходе «Перенос». Откройте **Главная → Таблица**, чтобы увидеть все четыре комбинации. Сохраните проект через **Ctrl+S**.
 
@@ -102,7 +102,7 @@
 Понадобятся стабильный Rust и средства сборки для вашей ОС. В Windows используйте Visual Studio Build Tools с C++ и Windows SDK либо MinGW-w64. В macOS установите Xcode Command Line Tools. Для Ubuntu и Debian установите зависимости командой
 
 ```sh
-sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xdg-desktop-portal xdg-desktop-portal-gtk
+sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xdg-desktop-portal xdg-desktop-portal-gtk
 ```
 
 Из корня проекта выполните

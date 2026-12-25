@@ -27,7 +27,7 @@ Open the release page above and choose your archive under **Assets**. Each packa
 | Linux x86-64 | `XOR-112-v2.6.0-linux-x64.tar.gz` | Extract the archive and run `./xor-112` from the extracted `XOR-112` directory. |
 | macOS on Apple Silicon | `XOR-112-v2.6.0-macos-arm64.zip` | Extract the ZIP, move `XOR-112.app` to Applications and open it. |
 
-The macOS app has an ad hoc signature and is not notarized by Apple. macOS may block the first launch. The Linux build targets Ubuntu 22.04 and compatible systems with glibc 2.35 or later. A graphical desktop and OpenGL are required.
+The macOS app has an ad hoc signature and is not notarized by Apple. macOS may block the first launch. The Linux build targets Ubuntu 22.04 and compatible systems with glibc 2.35 or later. A graphical desktop and OpenGL are required. If the X11 keyboard library is missing on Ubuntu, run `sudo apt install libxkbcommon-x11-0`.
 
 In the starter half adder, switch both inputs to `1`. Sum becomes `0` and Carry becomes `1`. Open **Home → Table** to see all four combinations and press **Ctrl+S** to save.
 
@@ -102,7 +102,7 @@ Division by zero has a dedicated flag. The simulation excludes propagation delay
 Install stable Rust and the native build tools for your platform. On Windows use Visual Studio Build Tools with C++ and the Windows SDK, or MinGW-w64. On macOS install Xcode Command Line Tools. For Ubuntu or Debian, install the following packages.
 
 ```sh
-sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xdg-desktop-portal xdg-desktop-portal-gtk
+sudo apt install build-essential pkg-config libx11-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xdg-desktop-portal xdg-desktop-portal-gtk
 ```
 
 Run these commands from the repository root.
