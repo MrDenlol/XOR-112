@@ -1,4 +1,7 @@
-# Testing XOR-112 2.5.0
+# Testing XOR-112 2.6.0
+
+Run `cargo test --release --locked` to check the editor, file formats and simulator. The logic tests cover all 256 three-input Boolean functions. ALU cases check both word widths, edited wiring and page boundaries. The BIN tests exercise round trips and damaged files. Verilog tests check port names, expressions and changes to ALU connections.
+
 
 Run these checks at the repository root with stable Rust and rustfmt installed.
 

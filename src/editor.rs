@@ -1,12 +1,16 @@
 use crate::icons::{self, Icon};
 use xor_112::circuit_examples::Template;
 use xor_112::i18n::tr;
+#[path = "alu_truth_view.rs"]
+mod alu_truth_view;
 #[path = "alu_view.rs"]
 mod alu_view;
 #[path = "appearance.rs"]
 mod appearance;
 #[path = "help.rs"]
 mod help;
+#[path = "logic_lab.rs"]
+mod logic_lab;
 #[path = "netlist_view.rs"]
 mod netlist_view;
 #[path = "ribbon.rs"]
@@ -139,6 +143,8 @@ pub struct Editor {
     confirm: Option<Action>,
     allow_close: bool,
 
+    alu_truth: Option<Result<alu_truth_view::View, String>>,
+    lab: Option<logic_lab::Lab>,
     truth: Option<Result<TruthTable, String>>,
     truth_parts: Vec<Circuit>,
     truth_part: usize,
@@ -282,6 +288,8 @@ impl Editor {
             confirm: None,
             allow_close: false,
 
+            alu_truth: None,
+            lab: None,
             truth: None,
             truth_parts: Vec::new(),
             truth_part: 0,
@@ -392,21 +400,34 @@ impl Editor {
         self.template = None;
         self.custom_template = None;
         self.fit_next = true;
+        self.alu_truth = None;
         self.truth = None;
         self.truth_parts.clear();
         self.message(tr("Схема открыта"), false);
     }
     fn save(&mut self, save_as: bool) -> bool {
+        self.save_format(save_as, None)
+    }
+    fn save_format(&mut self, save_as: bool, format: Option<&str>) -> bool {
+        let ext = format.unwrap_or("binary");
         let target = if save_as || self.path.is_none() {
             let name = self
                 .path
                 .as_ref()
-                .and_then(|p| p.file_name())
+                .and_then(|p| p.file_stem())
                 .and_then(|n| n.to_str())
-                .unwrap_or("scheme.binary");
+                .unwrap_or("scheme");
+            let name = format!("{name}.{ext}");
             rfd::FileDialog::new()
                 .set_title(tr("Сохранить схему"))
-                .add_filter(tr("Бинарная схема"), &["binary"])
+                .add_filter(
+                    if ext == "bin" {
+                        "XOR-112 BIN"
+                    } else {
+                        tr("Бинарная схема")
+                    },
+                    &[ext],
+                )
                 .set_file_name(name)
                 .save_file()
         } else {
@@ -416,7 +437,21 @@ impl Editor {
             return false;
         };
         if path.extension().is_none() {
-            path.set_extension("binary");
+            path.set_extension(ext);
+        }
+        if (save_as || self.path.is_none())
+            && !path
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case(ext))
+        {
+            self.message(
+                xor_112::logic::t(
+                    "Проверьте расширение выбранного формата файла.",
+                    "Check the selected file extension.",
+                ),
+                true,
+            );
+            return false;
         }
         match storage::save(&path, &self.circuit) {
             Ok(()) => {
@@ -459,7 +494,7 @@ impl Editor {
             Action::Open => {
                 if let Some(path) = rfd::FileDialog::new()
                     .set_title(tr("Открыть схему"))
-                    .add_filter(tr("Бинарная схема"), &["binary", "json"])
+                    .add_filter(tr("Бинарная схема"), &["binary", "bin", "json"])
                     .pick_file()
                 {
                     match storage::load(&path) {
@@ -499,6 +534,13 @@ impl Editor {
         }
     }
     fn open_truth(&mut self) {
+        self.alu_truth = None;
+        if self.circuit.netlist.is_some() || self.circuit.alu64.is_some() {
+            self.truth = None;
+            self.truth_parts.clear();
+            self.alu_truth = Some(alu_truth_view::View::new(&self.circuit));
+            return;
+        }
         self.truth_parts = self.circuit.truth_components();
         self.truth_part = 0;
         self.truth = Some(self.truth_page(0));
@@ -1168,7 +1210,9 @@ impl Editor {
                     self.fit(ctx, rect);
                     self.fit_next = false;
                 }
-                let modal = self.tools.edit.is_some()
+                let modal = self.alu_truth.is_some()
+                    || self.lab.is_some()
+                    || self.tools.edit.is_some()
                     || self.recovery.has_offer()
                     || self.confirm.is_some()
                     || self.truth.is_some()
@@ -2001,7 +2045,9 @@ impl Editor {
             0.,
             workspace(),
         );
-        self.shortcuts(ctx);
+        if self.lab.is_none() && self.alu_truth.is_none() {
+            self.shortcuts(ctx);
+        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(
             if xor_112::i18n::is_english() {
                 format!(
@@ -2035,6 +2081,8 @@ impl Editor {
             self.canvas(ctx, &eval);
         }
         self.dialogs(ctx);
+        self.lab_dialog(ctx);
+        self.alu_truth_dialog(ctx);
         self.library_dialogs(ctx);
         self.comment_dialog(ctx);
         self.recovery_dialog(ctx);
@@ -2150,6 +2198,7 @@ mod ui_tests {
     use egui::{Event, Modifiers, RawInput};
     include!("revision_tests.rs");
     include!("update250_tests.rs");
+    include!("update260_tests.rs");
     include!("alu_layout_tests.rs");
 
     fn frame(
@@ -3011,6 +3060,8 @@ mod ui_tests {
             ("missing-inputs", true),
             ("wire-properties", true),
             ("truth-parts", true),
+            ("truth-alu", true),
+            ("truth-alu-narrow-blue", true),
             ("settings-blue-en", true),
             ("home-blue-en", true),
             ("home-gray", true),
@@ -3152,6 +3203,11 @@ mod ui_tests {
                 app.selected = None;
                 app.selected_wire = Some(0);
             }
+            if name.starts_with("truth-alu") {
+                app.dark = name.contains("blue");
+                app.replace(Circuit::legacy_alu64_example(), None);
+                app.open_truth();
+            }
             if name == "truth-parts" {
                 app.circuit
                     .insert_template(Template::FullAdder, 1000., 0.)
@@ -3188,7 +3244,9 @@ mod ui_tests {
                         app.selected_wire = app.circuit.wires.iter().position(|w| w.from == id);
                     }
                 }
-                let out = if name == "home-narrow" || matches!(name, "home-wide" | "dark-blue") {
+                let out = if matches!(name, "home-narrow" | "truth-alu-narrow-blue")
+                    || matches!(name, "home-wide" | "dark-blue")
+                {
                     time += 1.0 / 60.0;
                     ctx.run(
                         egui::RawInput {
@@ -3252,7 +3310,7 @@ mod ui_tests {
                     Some(serde_json::json!({"clip":[p.clip_rect.min.x,p.clip_rect.min.y,p.clip_rect.max.x,p.clip_rect.max.y],"texture":format!("{:?}",m.texture_id),"indices":m.indices,"vertices":m.vertices.iter().map(|v|serde_json::json!([v.pos.x,v.pos.y,v.uv.x,v.uv.y,v.color.to_array()])).collect::<Vec<_>>()}))
                 }else{None}
             }).collect();
-            std::fs::write(dir.join(format!("{name}.json")),serde_json::to_vec(&serde_json::json!({"width":if matches!(name,"home-wide"|"dark-blue"){1920}else if name=="home-narrow"{1000}else{1280},"height":if matches!(name,"home-wide"|"dark-blue"){1080}else if name=="home-narrow"{650}else{800},"textures":textures,"meshes":meshes})).unwrap()).unwrap();
+            std::fs::write(dir.join(format!("{name}.json")),serde_json::to_vec(&serde_json::json!({"width":if matches!(name,"home-wide"|"dark-blue"){1920}else if matches!(name,"home-narrow"|"truth-alu-narrow-blue"){1000}else{1280},"height":if matches!(name,"home-wide"|"dark-blue"){1080}else if matches!(name,"home-narrow"|"truth-alu-narrow-blue"){650}else{800},"textures":textures,"meshes":meshes})).unwrap()).unwrap();
         }
     }
 

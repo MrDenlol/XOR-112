@@ -2,6 +2,7 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tab {
     Home,
+    Logic,
     Settings,
 }
 impl Editor {
@@ -31,6 +32,7 @@ impl Editor {
                 ui.horizontal(|ui| {
                     for (tab, icon, label, width) in [
                         (Tab::Home, Icon::Home, tr("Главная"), 132.),
+                        (Tab::Logic, Icon::Pulse, xor_112::logic::t("Логика","Logic"), 130.),
                         (Tab::Settings, Icon::Settings, tr("Настройки"), 150.),
                     ] {
                         if icons::tab(ui, icon, label, self.tab == tab, width).clicked() {
@@ -240,6 +242,7 @@ impl Editor {
                                             });
                                         });
                                     }
+                                    Tab::Logic => self.logic_commands(ui),
                                     Tab::Settings => {
                                         group(ui, 240., tr("Язык"), |ui| {
                                             ui.add_space(12.);
@@ -376,6 +379,26 @@ impl Editor {
                         ui.memory_mut(|m| m.close_popup());
                         self.save(true);
                     }
+                    if ui
+                        .button(xor_112::logic::t(
+                            "Сохранить как BIN (.bin)…",
+                            "Save as BIN (.bin)…",
+                        ))
+                        .clicked()
+                    {
+                        ui.memory_mut(|m| m.close_popup());
+                        self.save_format(true, Some("bin"));
+                    }
+                    if ui
+                        .button(xor_112::logic::t(
+                            "Экспорт Verilog (.v)…",
+                            "Export Verilog (.v)…",
+                        ))
+                        .clicked()
+                    {
+                        ui.memory_mut(|m| m.close_popup());
+                        self.export_verilog();
+                    }
                     for (label, whole) in [
                         ("Сохранить PNG: вся схема…", true),
                         ("Сохранить PNG: видимая область…", false),
@@ -407,7 +430,7 @@ impl Editor {
         });
     }
 }
-fn group(ui: &mut egui::Ui, width: f32, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn group(ui: &mut egui::Ui, width: f32, title: &str, body: impl FnOnce(&mut egui::Ui)) {
     ui.vertical(|ui| {
         ui.set_width(width);
         ui.allocate_ui_with_layout(
@@ -421,7 +444,7 @@ fn group(ui: &mut egui::Ui, width: f32, title: &str, body: impl FnOnce(&mut egui
         ribbon_caption(ui, title, width);
     });
 }
-fn divider(ui: &mut egui::Ui) {
+pub(super) fn divider(ui: &mut egui::Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(8., 84.), Sense::hover());
     ui.painter().line_segment(
         [r.center_top(), r.center_bottom()],

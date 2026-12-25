@@ -11,7 +11,10 @@ The simulator is a library; the native egui/eframe editor is the binary. Graph e
 | `auto_layout.rs` | Level assignment, ordering and placement of disconnected circuit components |
 | `workspace_tools.rs` | Canvas notes, cached minimap, context actions and group layout |
 | `recovery.rs` | Per-window file locks, background recovery snapshots and restore dialog |
-| `storage.rs` | Versioned JSON, validation and atomic file replacement |
+| `storage.rs`, `binfile.rs` | JSON and binary project storage, CRC32 validation for BIN and atomic file replacement |
+| `logic.rs`, `logic_lab.rs` | Bit-parallel logic analysis, synthesis, conversions and symbolic simplification |
+| `alu_table.rs`, `alu_truth_view.rs` | Evaluate and navigate 64 ALU assignments per page |
+| `verilog.rs` | Structural Verilog-2001 module generation |
 | `editor.rs`, `ribbon.rs` | Canvas interaction, history and commands |
 | `netlist_view.rs` | Large-graph navigation, input buses and evaluation cache |
 | `preferences.rs`, `settings_view.rs` | Persistent preferences and legacy migration |

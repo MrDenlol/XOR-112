@@ -379,7 +379,7 @@ impl Circuit {
         self.order()?;
         Ok(())
     }
-    fn order(&self) -> Result<Vec<NodeId>, String> {
+    pub(crate) fn order(&self) -> Result<Vec<NodeId>, String> {
         let mut degree: HashMap<NodeId, usize> = self.nodes.iter().map(|n| (n.id, 0)).collect();
         let mut outgoing: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
         for w in &self.wires {

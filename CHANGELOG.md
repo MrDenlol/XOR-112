@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+
+- Build circuits from truth tables, simplify verified equivalents, compare outputs and convert to NAND or NOR gates.
+- Generate canonical forms and follow Boolean reductions one law at a time.
+- Browse 32-bit and 64-bit ALU truth tables by operand and operation. Inspect full words and flags, then apply a row to the canvas.
+- Save and reopen native binary .bin projects alongside existing .binary files. Export structural Verilog-2001 modules.
+
 ## 2.5.0
 
 - Navigate large circuits with an interactive minimap showing orthogonal wires. Toggle it with Ctrl+Shift+M.

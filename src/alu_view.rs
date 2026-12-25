@@ -84,7 +84,11 @@ impl Editor {
                         (rect.size() - vec2(1000.0, 580.0) * self.zoom) * 0.5 + vec2(0.0, 30.0);
                     self.fit_next = false;
                 }
-                let blocked = self.confirm.is_some() || self.truth.is_some() || self.help_open;
+                let blocked = self.alu_truth.is_some()
+                    || self.lab.is_some()
+                    || self.confirm.is_some()
+                    || self.truth.is_some()
+                    || self.help_open;
                 if !blocked {
                     if response.dragged() {
                         self.pan += ctx.input(|i| i.pointer.delta());

@@ -28,6 +28,9 @@ pub fn load(path: &Path) -> Result<Circuit, String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(tr("Файл схемы слишком большой (предел 128 МБ).").into());
     }
+    if bytes.starts_with(crate::binfile::MAGIC) {
+        return crate::binfile::decode(&bytes);
+    }
     let c: Circuit = serde_json::from_slice(&bytes).map_err(|e| {
         if crate::i18n::is_english() {
             format!("Invalid circuit format: {e}")
@@ -42,12 +45,25 @@ pub fn load(path: &Path) -> Result<Circuit, String> {
 /// Write to a temporary file in the same directory; replace only after a full flush.
 pub fn save(path: &Path, circuit: &Circuit) -> Result<(), String> {
     circuit.validate()?;
+    if path
+        .extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("bin"))
+    {
+        return write_bytes(path, &crate::binfile::encode(circuit)?);
+    }
     let bytes = if circuit.netlist.is_some() {
         serde_json::to_vec(circuit)
     } else {
         serde_json::to_vec_pretty(circuit)
     }
     .map_err(|e| e.to_string())?;
+    write_bytes(path, &bytes)
+}
+
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(tr("Файл схемы слишком большой (предел 128 МБ).").into());
+    }
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -59,7 +75,7 @@ pub fn save(path: &Path, circuit: &Circuit) -> Result<(), String> {
             format!("Не удалось создать файл: {e}")
         }
     })?;
-    tmp.write_all(&bytes)
+    tmp.write_all(bytes)
         .and_then(|_| tmp.as_file().sync_all())
         .map_err(|e| {
             if crate::i18n::is_english() {

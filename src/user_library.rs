@@ -176,7 +176,7 @@ impl Editor {
         {
             if let Some(path) = rfd::FileDialog::new()
                 .set_title(tr("Добавить свою схему…"))
-                .add_filter(tr("Бинарная схема"), &["binary", "json"])
+                .add_filter(tr("Бинарная схема"), &["binary", "bin", "json"])
                 .pick_file()
             {
                 match self.import_library_file(&path) {

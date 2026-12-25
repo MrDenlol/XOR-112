@@ -460,3 +460,23 @@ impl Editor {
         }
     }
 }
+
+pub(super) fn generated(c: &mut Circuit) -> Result<(), String> {
+    let indices: Vec<_> = (0..c.nodes.len()).collect();
+    let coords = Graph::build(c, &indices)
+        .and_then(|mut graph| graph.positions(c, &indices))
+        .ok_or_else(|| {
+            xor_112::logic::t(
+                "Схема слишком велика для расстановки.",
+                "Circuit too large for layout.",
+            )
+            .to_owned()
+        })?;
+    let max = coords.iter().fold(Pos2::ZERO, |m, v| m.max(*v));
+    let offset = vec2(120.0_f32.min(LIMIT - max.x), 120.0_f32.min(LIMIT - max.y));
+    for (n, v) in c.nodes.iter_mut().zip(coords) {
+        n.x = v.x + offset.x;
+        n.y = v.y + offset.y;
+    }
+    c.validate()
+}

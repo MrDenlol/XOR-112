@@ -1,6 +1,35 @@
-# XOR-112 2.5.0 user guide
+# XOR-112 2.6.0 user guide
 
 [Русский](USER_GUIDE.ru.md) | [Project overview](../README.en.md)
+
+## ALU truth table
+
+Use the arrows between First and Last to navigate pages. A colored bar marks the selected row. Below the table, bits are grouped in bytes for readability. Hover over each status flag for its meaning.
+
+Open a 32-bit or 64-bit ALU example and choose **Home → Table**. The first rows use the current A and B. Up to 64 combinations are evaluated per page using the actual editable gates and wiring. Extra inputs outside the buses keep their current values.
+
+- Enter binary A and B, select an operation or All operations and click Go. For A = 1001, B = 11 and OP = 011 expect R = 11 and REM = 0. Spaces are accepted. Use the arrows to change pages. OP changes first, then B, then A. Fixing an operation iterates B and A only.
+- Codes 000, 001, 010, 011 and 100 select addition, subtraction, multiplication, integer division and integer square root of A. The other codes set BAD_OP. Check DIV0 and VALID for division by zero.
+- R, HI and REM show the low word, high word and remainder. The six flag bits are CARRY, BORROW, OVERFLOW, DIV0, BAD_OP, VALID in that order. In compact mode an ellipsis marks shortened values. Click a row to read the complete words below the grid or enable All bits.
+- Apply to ALU transfers the selected inputs and operation to the canvas. Ctrl+Z undoes the change. Browsing alone leaves the circuit intact.
+
+Use the arrow to the right of **Save** in the **File** group.
+
+- **Save as BIN (.bin)** creates a native binary XOR-112 project with the layout, gate state, connections, wire paths, comments and buses. It has an XOR112 signature and CRC32 checksum. Use XOR-112 2.6.0 or newer to open the file. Ctrl+O opens either project format, Ctrl+S preserves the current one and Save as… still creates .binary files.
+- **Export Verilog (.v)** writes a structural Verilog-2001 module named `xor112`. It leaves the project path intact. Connect all gate pins and add at least one output. Ordinary ports use in_ or out_, the unique element ID and the safe portion of the label. Comments preserve original labels. ALU inputs are A, B and OP. Outputs are R, HI, REM and six flags. Bit 0 is the least significant bit. The file is for external simulation and synthesis. Keep a project file for editing.
+
+## Logic in 2.6.0
+
+Open the **Logic** tab between Home and Settings. All operations run locally. Save the editable circuit as `.binary` or `.bin`.
+
+1. **From table**. Choose 1–8 inputs and 1–4 outputs. Rename the columns and click output bits to toggle them. Try 0, 1, 1, 0 for XOR. Choose Insert on canvas and click a position, or choose Replace circuit. The gates remain editable. Removing an input keeps the rows where that input is zero.
+2. **Simplify**. The search shares equivalent signals and prunes unused branches. For up to 10 inputs it also tries synthesis with two different variable orders. Only smaller verified candidates are offered. The search does not guarantee a global minimum.
+3. **Compare**. Place two disconnected circuits on the canvas or open another file with Open file B. Both circuits need equal input and output counts. Matching sets of names are paired by name. Other sets are paired in creation order. Check the displayed mapping. Difference rows use circuit A’s pin order. AND and OR differ at 01 and 10.
+4. **NAND / NOR**. Choose a universal gate type. All operations are rebuilt in that basis. Both conversions and simplification check every input assignment before you apply the new layout and wiring to the entire canvas. Ctrl+Z restores the original.
+5. **PDNF / PCNF**. Choose an output and copy its canonical form for up to 10 inputs. PDNF uses the rows with a high output. PCNF uses the rows with a low output.
+6. **Laws**. Choose an output to see symbolic reductions. For example, (A & B) | (A & ¬B) becomes A & (B | ¬B), then A & 1, then A. Symbolic reductions can differ from the search for fewer gates. Expanded expressions support up to 256 nodes and 64 levels.
+
+Analysis supports fully connected combinational circuits with 1–16 inputs, 1–64 outputs and up to 4096 elements. Large ALU examples are outside the exhaustive analysis limits. The existing Home truth table is unchanged.
 
 ## Try the 2.5.0 features
 
