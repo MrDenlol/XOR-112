@@ -9,7 +9,9 @@
   <a href="https://hub.xerj.org/contributors/MrDenlol"><img src="https://hub.xerj.org/contributors/MrDenlol/badge.svg" alt="XERJ Corpus Hub contributor" height="20"></a>
 </p>
 
-<p align="center"><a href="README.md">Русский</a> &nbsp; / &nbsp; <strong>English</strong> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/XOR-112-v2.6.0-windows-x64.zip"><strong>Download 2.6.0 for Windows x64</strong></a> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.en.md">User guide</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Feedback</a></p>
+<p align="center"><a href="README.md">Русский</a> &nbsp; / &nbsp; <strong>English</strong> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.en.md">User guide</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Feedback</a></p>
+
+<p align="center"><a href="https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0"><strong>Download XOR-112 2.6.0 for Windows, Linux and macOS</strong></a></p>
 
 **XOR-112** is a desktop editor for combinational logic circuits built in Rust. Connect gates, toggle inputs between `0` and `1`, and follow the signals along each wire. The built-in 32-bit and 64-bit ALUs expose every gate and connection for editing.
 
@@ -17,11 +19,19 @@
 
 ## First run
 
-1. Download the [Windows x64 archive](https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/XOR-112-v2.6.0-windows-x64.zip), extract it and run **xor-112.exe**. No Rust installation is required.
-2. Set both inputs of the starter half adder to `1`. Sum becomes `0` and Carry becomes `1`.
-3. Open **Home → Table** to see all four input combinations. Save your project with **Ctrl+S**.
+Open the release page above and choose your archive under **Assets**. Each package includes six editable circuits and both user guides. No Rust installation is required.
 
-[Release 2.6.0 and six examples](https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0) &nbsp; | &nbsp; [SHA-256 checksum](https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/SHA256SUMS.txt) &nbsp; | &nbsp; [Changelog](CHANGELOG.md)
+| Platform | Archive | How to start |
+|---|---|---|
+| Windows x64 | `XOR-112-v2.6.0-windows-x64.zip` | Extract the ZIP and open `xor-112.exe`. |
+| Linux x86-64 | `XOR-112-v2.6.0-linux-x64.tar.gz` | Extract the archive and run `./xor-112` from the extracted `XOR-112` directory. |
+| macOS on Apple Silicon | `XOR-112-v2.6.0-macos-arm64.zip` | Extract the ZIP, move `XOR-112.app` to Applications and open it. |
+
+The macOS app has an ad hoc signature and is not notarized by Apple. macOS may block the first launch. Linux requires a graphical desktop with OpenGL and compatible system libraries.
+
+In the starter half adder, switch both inputs to `1`. Sum becomes `0` and Carry becomes `1`. Open **Home → Table** to see all four combinations and press **Ctrl+S** to save.
+
+[Changelog](CHANGELOG.md)
 
 ## What's new in 2.6.0
 

@@ -9,7 +9,9 @@
   <a href="https://hub.xerj.org/contributors/MrDenlol"><img src="https://hub.xerj.org/contributors/MrDenlol/badge.svg" alt="XERJ Corpus Hub contributor" height="20"></a>
 </p>
 
-<p align="center"><strong>Русский</strong> &nbsp; / &nbsp; <a href="README.en.md">English</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/XOR-112-v2.6.0-windows-x64.zip"><strong>Скачать 2.6.0 для Windows x64</strong></a> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.ru.md">Руководство</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Обратная связь</a></p>
+<p align="center"><strong>Русский</strong> &nbsp; / &nbsp; <a href="README.en.md">English</a> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.ru.md">Руководство</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Обратная связь</a></p>
+
+<p align="center"><a href="https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0"><strong>Скачать XOR-112 2.6.0 для Windows, Linux и macOS</strong></a></p>
 
 **XOR-112** — настольный редактор комбинационных схем на Rust. Соберите схему из вентилей, переключайте входы между `0` и `1` и наблюдайте за сигналами на проводах. Встроенные АЛУ на 32 и 64 бита можно редактировать вплоть до отдельного соединения.
 
@@ -17,11 +19,19 @@
 
 ## Первый запуск
 
-1. Скачайте [архив для Windows x64](https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/XOR-112-v2.6.0-windows-x64.zip), распакуйте его и запустите **xor-112.exe**. Устанавливать Rust не нужно.
-2. В открытом полусумматоре выставьте оба входа в `1`. Получится `0` на выходе «Сумма» и `1` на выходе «Перенос».
-3. Откройте **Главная → Таблица**, чтобы увидеть все четыре комбинации. Сохраните проект через **Ctrl+S**.
+На странице релиза выберите архив для своей системы в разделе **Assets**. В каждом архиве есть шесть редактируемых примеров и руководства на двух языках. Устанавливать Rust не нужно.
 
-[Релиз 2.6.0 и шесть примеров](https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0) &nbsp; | &nbsp; [Контрольная сумма SHA-256](https://github.com/MrDenlol/XOR-112/releases/download/v2.6.0/SHA256SUMS.txt) &nbsp; | &nbsp; [История версий](CHANGELOG.md)
+| Система | Архив | Как запустить |
+|---|---|---|
+| Windows x64 | `XOR-112-v2.6.0-windows-x64.zip` | Распакуйте ZIP и откройте `xor-112.exe`. |
+| Linux x86-64 | `XOR-112-v2.6.0-linux-x64.tar.gz` | Распакуйте архив и выполните `./xor-112` из папки `XOR-112`. |
+| macOS на Apple Silicon | `XOR-112-v2.6.0-macos-arm64.zip` | Распакуйте ZIP, перенесите `XOR-112.app` в «Программы» и откройте приложение. |
+
+У приложения для macOS локальная подпись без нотариального заверения Apple. Система может заблокировать первый запуск. Для Linux нужен графический рабочий стол с OpenGL и совместимыми системными библиотеками.
+
+В полусумматоре выставьте оба входа в `1`. Получится `0` на выходе «Сумма» и `1` на выходе «Перенос». Откройте **Главная → Таблица**, чтобы увидеть все четыре комбинации. Сохраните проект через **Ctrl+S**.
+
+[История версий](CHANGELOG.md)
 
 ## Что нового в 2.6.0
 
