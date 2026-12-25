@@ -8,7 +8,7 @@ permissions:
   actions: read
 concurrency:
   group: xor-112-package-260
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   TAG: v2.6.0
   SOURCE: 0c17b6986462f8d6414417b03a9378186ae73e75
@@ -39,9 +39,9 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17864543290/zip" > binary.zip
             echo "f385ac89ed36abdaf4698724ba67ee6af6ccde6a0b170ab59d223b6ce7275ead  binary.zip" | shasum -a 256 -c -
-            unzip -p binary.zip xor-112 > xor-112
-            chmod 755 xor-112
-            file xor-112
+            unzip -p binary.zip xor-112 > mac-executable
+            chmod 755 mac-executable
+            file mac-executable
           fi
           gh release download "$TAG" --pattern "$WIN"
           echo "4465d4d639ae189355ed1420e41c89804712f781d337297e4ba1d1222212c86d  $WIN" | shasum -a 256 -c -
@@ -89,11 +89,11 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
-          lipo xor-112 -verify_arch arm64
-          xcrun vtool -show-build xor-112
+          lipo mac-executable -verify_arch arm64
+          xcrun vtool -show-build mac-executable
           APP=XOR-112/XOR-112.app
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          mv xor-112 "$APP/Contents/MacOS/"
+          mv mac-executable "$APP/Contents/MacOS/xor-112"
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
