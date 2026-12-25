@@ -6,7 +6,9 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency: xor-112-package-260
+concurrency:
+  group: xor-112-package-260
+  cancel-in-progress: true
 env:
   TAG: v2.6.0
   SOURCE: 0c17b6986462f8d6414417b03a9378186ae73e75
@@ -19,7 +21,7 @@ jobs:
     if: github.repository == 'MrDenlol/XOR-112'
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -33,15 +35,13 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$SOURCE"
           test "$(gh run view "$RUN" --json headSha --jq .headSha)" = "$SOURCE"
-          case "$RUNNER_OS" in
-            Linux) ID=17864879129; HASH=a292ba4edb1e862f325c9843a856b3599cc64850c45d41949b2080f016db9269 ;;
-            macOS) ID=17864543290; HASH=f385ac89ed36abdaf4698724ba67ee6af6ccde6a0b170ab59d223b6ce7275ead ;;
-          esac
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > binary.zip
-          echo "$HASH  binary.zip" | shasum -a 256 -c -
-          unzip -p binary.zip xor-112 > xor-112
-          chmod 755 xor-112
-          file xor-112
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17864543290/zip" > binary.zip
+            echo "f385ac89ed36abdaf4698724ba67ee6af6ccde6a0b170ab59d223b6ce7275ead  binary.zip" | shasum -a 256 -c -
+            unzip -p binary.zip xor-112 > xor-112
+            chmod 755 xor-112
+            file xor-112
+          fi
           gh release download "$TAG" --pattern "$WIN"
           echo "4465d4d639ae189355ed1420e41c89804712f781d337297e4ba1d1222212c86d  $WIN" | shasum -a 256 -c -
           unzip -q "$WIN" -x 'XOR-112/xor-112.exe'
@@ -49,6 +49,31 @@ jobs:
           cp docs/RELEASE_NOTES.md XOR-112/docs/
           test "$(find XOR-112/examples -name '*.binary' | wc -l | tr -d ' ')" = 6
           mkdir dist
+      - uses: actions/checkout@v4
+        if: runner.os == 'Linux'
+        with:
+          ref: ${{ env.SOURCE }}
+          path: source
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: runner.os == 'Linux'
+      - name: Build the release tag on Ubuntu 22.04 and check the GUI
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE"
+          cargo build --manifest-path source/Cargo.toml --release --locked
+          cp source/target/release/xor-112 .
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a bash -ec '
+            ./xor-112 XOR-112/examples/circuits/half-adder.binary &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            timeout 30 xdotool search --sync --onlyvisible --name "XOR-112"
+            sleep 2
+            kill -0 "$pid"
+          '
       - name: Verify Linux dependencies and package executable
         if: runner.os == 'Linux'
         run: |
@@ -112,6 +137,12 @@ jobs:
           gh release download "$TAG" --pattern "$WIN" --repo "$GITHUB_REPOSITORY"
           echo "4465d4d639ae189355ed1420e41c89804712f781d337297e4ba1d1222212c86d  $WIN" | sha256sum -c -
           sha256sum "$WIN" "$LINUX" "$MAC" > SHA256SUMS.txt
-          gh release upload "$TAG" "$LINUX" "$MAC" --repo "$GITHUB_REPOSITORY"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$MAC"; then
+            gh release download "$TAG" --pattern "$MAC" --clobber --repo "$GITHUB_REPOSITORY"
+            sha256sum "$WIN" "$LINUX" "$MAC" > SHA256SUMS.txt
+          else
+            gh release upload "$TAG" "$MAC" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release upload "$TAG" "$LINUX" --clobber --repo "$GITHUB_REPOSITORY"
           gh release upload "$TAG" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --notes-file ../docs/RELEASE_NOTES.md --repo "$GITHUB_REPOSITORY"

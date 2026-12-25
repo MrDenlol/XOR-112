@@ -27,7 +27,7 @@ Open the release page above and choose your archive under **Assets**. Each packa
 | Linux x86-64 | `XOR-112-v2.6.0-linux-x64.tar.gz` | Extract the archive and run `./xor-112` from the extracted `XOR-112` directory. |
 | macOS on Apple Silicon | `XOR-112-v2.6.0-macos-arm64.zip` | Extract the ZIP, move `XOR-112.app` to Applications and open it. |
 
-The macOS app has an ad hoc signature and is not notarized by Apple. macOS may block the first launch. Linux requires a graphical desktop with OpenGL and compatible system libraries.
+The macOS app has an ad hoc signature and is not notarized by Apple. macOS may block the first launch. The Linux build targets Ubuntu 22.04 and compatible systems with glibc 2.35 or later. A graphical desktop and OpenGL are required.
 
 In the starter half adder, switch both inputs to `1`. Sum becomes `0` and Carry becomes `1`. Open **Home → Table** to see all four combinations and press **Ctrl+S** to save.
 
