@@ -1,17 +1,22 @@
 <p align="center"><img src="docs/images/banner.svg" alt="XOR-112" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/MrDenlol/XOR-112/releases/latest"><img src="https://img.shields.io/github/v/release/MrDenlol/XOR-112" alt="Release" height="20"></a>
-  <a href="https://github.com/MrDenlol/XOR-112/actions/workflows/build.yml"><img src="https://github.com/MrDenlol/XOR-112/actions/workflows/build.yml/badge.svg" alt="Desktop builds" height="20"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16834a" alt="MIT license" height="20"></a>
-  <img src="https://img.shields.io/badge/Rust-2021-orange" alt="Rust 2021" height="20">
-  <img src="https://img.shields.io/badge/interface-RU%20%2F%20EN-blue" alt="Russian and English" height="20">
-  <a href="https://hub.xerj.org/contributors/MrDenlol"><img src="https://hub.xerj.org/contributors/MrDenlol/badge.svg" alt="XERJ Corpus Hub contributor" height="20"></a>
+  <a href="https://github.com/MrDenlol/XOR-112/releases/latest"><img src="https://img.shields.io/github/v/release/MrDenlol/XOR-112" alt="Release" height="18"></a>
+  <a href="https://github.com/MrDenlol/XOR-112/actions/workflows/build.yml"><img src="https://github.com/MrDenlol/XOR-112/actions/workflows/build.yml/badge.svg" alt="Desktop builds" height="18"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16834a" alt="MIT license" height="18"></a>
+  <img src="https://img.shields.io/badge/Rust-2021-orange" alt="Rust 2021" height="18">
+  <img src="https://img.shields.io/badge/interface-RU%20%2F%20EN-blue" alt="Russian and English" height="18">
+  <a href="https://hub.xerj.org/contributors/MrDenlol"><img src="https://hub.xerj.org/contributors/MrDenlol/badge.svg" alt="XERJ Corpus Hub contributor" height="18"></a>
 </p>
 
-<p align="center"><strong>Русский</strong> &nbsp; / &nbsp; <a href="README.en.md">English</a> &nbsp; | &nbsp; <a href="docs/USER_GUIDE.ru.md">Руководство</a> &nbsp; | &nbsp; <a href="https://github.com/MrDenlol/XOR-112/issues">Обратная связь</a></p>
+<p align="center">
+  <strong>Русский</strong>&emsp;<a href="README.en.md">English</a><br>
+  <a href="docs/USER_GUIDE.ru.md">Руководство</a>&emsp;<a href="https://github.com/MrDenlol/XOR-112/issues">Обратная&nbsp;связь</a>
+</p>
 
-<p align="center"><a href="https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0"><strong>Скачать XOR-112 2.6.0 для Windows, Linux и macOS</strong></a></p>
+<p align="center">
+  <a href="https://github.com/MrDenlol/XOR-112/releases/tag/v2.6.0"><strong>Скачать XOR-112 2.6.0</strong><br>Windows, Linux и macOS</a>
+</p>
 
 **XOR-112** — настольный редактор комбинационных схем на Rust. Соберите схему из вентилей, переключайте входы между `0` и `1` и наблюдайте за сигналами на проводах. Встроенные АЛУ на 32 и 64 бита можно редактировать вплоть до отдельного соединения.
 
